@@ -1,75 +1,59 @@
-import type { Question, Round, RoundWithQuestions } from '@wedding-quiz/shared';
+'use client';
+
+import type { RoundWithQuestions } from '@wedding-quiz/shared';
+import { useShallow } from 'zustand/react/shallow';
+import { useAdminSessionStore } from '../model/useAdminSessionStore';
 import { IconActionButtons } from './IconActionButtons';
 import { QuestionItem } from './QuestionItem';
 
 interface RoundCardProps {
   round: RoundWithQuestions;
-  sessionStatus: string;
-  currentRound: Round | null;
-  currentQuestion: Question | null;
-  editingRoundId: string | null;
-  editingQuestionId: string | null;
-  editRoundTitle: string;
-  editText: string;
-  editDuration: number;
-  addQuestionRoundId: string | null;
-  questionText: string;
-  duration: number;
-  loading: boolean;
-  onEditRoundTitleChange: (value: string) => void;
-  onEditTextChange: (value: string) => void;
-  onEditDurationChange: (value: number) => void;
-  onQuestionTextChange: (value: string) => void;
-  onDurationChange: (value: number) => void;
-  onStartRound: (roundId: string) => void;
-  onStartQuestion: (questionId: string) => void;
-  onEditRound: (round: Round) => void;
-  onDeleteRound: (round: Round) => void;
-  onSaveRound: (roundId: string) => void;
-  onCancelEditRound: () => void;
-  onEditQuestion: (question: Question) => void;
-  onDeleteQuestion: (question: Question) => void;
-  onSaveQuestion: (questionId: string, roundId: string) => void;
-  onCancelEditQuestion: () => void;
-  onAddQuestion: (e: React.FormEvent, roundId: string) => void;
-  onShowAddQuestion: (roundId: string) => void;
-  onCancelAddQuestion: () => void;
 }
 
-export function RoundCard({
-  round,
-  sessionStatus,
-  currentRound,
-  currentQuestion,
-  editingRoundId,
-  editingQuestionId,
-  editRoundTitle,
-  editText,
-  editDuration,
-  addQuestionRoundId,
-  questionText,
-  duration,
-  loading,
-  onEditRoundTitleChange,
-  onEditTextChange,
-  onEditDurationChange,
-  onQuestionTextChange,
-  onDurationChange,
-  onStartRound,
-  onStartQuestion,
-  onEditRound,
-  onDeleteRound,
-  onSaveRound,
-  onCancelEditRound,
-  onEditQuestion,
-  onDeleteQuestion,
-  onSaveQuestion,
-  onCancelEditQuestion,
-  onAddQuestion,
-  onShowAddQuestion,
-  onCancelAddQuestion,
-}: RoundCardProps) {
-  const isEditingRound = editingRoundId === round.id && sessionStatus !== 'ACTIVE';
+export function RoundCard({ round }: RoundCardProps) {
+  const {
+    sessionStatus,
+    currentRound,
+    currentQuestion,
+    editor,
+    loading,
+    setEditorField,
+    handleStartRound,
+    handleStartQuestion,
+    startEditRound,
+    handleDeleteRound,
+    saveEditRound,
+    cancelEditRound,
+    startEditQuestion,
+    handleDeleteQuestion,
+    saveEditQuestion,
+    cancelEditQuestion,
+    addQuestion,
+    cancelAddQuestion,
+  } = useAdminSessionStore(
+    useShallow((s) => ({
+      sessionStatus: s.sessionStatus,
+      currentRound: s.currentRound,
+      currentQuestion: s.currentQuestion,
+      editor: s.editor,
+      loading: s.loading,
+      setEditorField: s.setEditorField,
+      handleStartRound: s.handleStartRound,
+      handleStartQuestion: s.handleStartQuestion,
+      startEditRound: s.startEditRound,
+      handleDeleteRound: s.handleDeleteRound,
+      saveEditRound: s.saveEditRound,
+      cancelEditRound: s.cancelEditRound,
+      startEditQuestion: s.startEditQuestion,
+      handleDeleteQuestion: s.handleDeleteQuestion,
+      saveEditQuestion: s.saveEditQuestion,
+      cancelEditQuestion: s.cancelEditQuestion,
+      addQuestion: s.addQuestion,
+      cancelAddQuestion: s.cancelAddQuestion,
+    })),
+  );
+
+  const isEditingRound = editor.editingRoundId === round.id && sessionStatus !== 'ACTIVE';
 
   return (
     <div className="border border-primary-100 rounded-xl p-3 sm:p-4">
@@ -77,21 +61,21 @@ export function RoundCard({
         {isEditingRound ? (
           <div className="flex flex-col gap-2">
             <input
-              value={editRoundTitle}
-              onChange={(e) => onEditRoundTitleChange(e.target.value)}
+              value={editor.editRoundTitle}
+              onChange={(e) => setEditorField('editRoundTitle', e.target.value)}
               className="w-full border rounded-lg px-3 py-3"
             />
             <div className="flex flex-col sm:flex-row gap-2">
               <button
                 type="button"
-                onClick={() => onSaveRound(round.id)}
+                onClick={() => saveEditRound(round.id)}
                 className="flex-1 text-sm bg-primary-500 text-white px-3 py-3 rounded hover:bg-primary-600 min-h-11"
               >
                 Сохранить
               </button>
               <button
                 type="button"
-                onClick={onCancelEditRound}
+                onClick={cancelEditRound}
                 className="flex-1 text-sm border border-stone-300 px-3 py-3 rounded hover:bg-stone-50 min-h-11"
               >
                 Отмена
@@ -108,7 +92,7 @@ export function RoundCard({
             <div className="flex items-center gap-1.5 shrink-0">
               {sessionStatus === 'ACTIVE' && !currentRound && round.questions.length > 0 && (
                 <button
-                  onClick={() => onStartRound(round.id)}
+                  onClick={() => handleStartRound(round.id)}
                   className="text-sm bg-green-600 text-white px-3 py-1.5 rounded hover:bg-green-700 font-medium whitespace-nowrap"
                 >
                   Запустить
@@ -118,8 +102,8 @@ export function RoundCard({
                 <IconActionButtons
                   editLabel="Изменить раунд"
                   deleteLabel="Удалить раунд"
-                  onEdit={() => onEditRound(round)}
-                  onDelete={() => onDeleteRound(round)}
+                  onEdit={() => startEditRound(round)}
+                  onDelete={() => handleDeleteRound(round)}
                 />
               )}
             </div>
@@ -135,20 +119,19 @@ export function RoundCard({
           >
             <QuestionItem
               question={q}
-              roundId={round.id}
               sessionStatus={sessionStatus}
               isActiveRound={currentRound?.id === round.id}
               hasCurrentQuestion={!!currentQuestion}
-              isEditing={editingQuestionId === q.id}
-              editText={editText}
-              editDuration={editDuration}
-              onEditTextChange={onEditTextChange}
-              onEditDurationChange={onEditDurationChange}
-              onStart={() => onStartQuestion(q.id)}
-              onEdit={() => onEditQuestion(q)}
-              onDelete={() => onDeleteQuestion(q)}
-              onSave={() => onSaveQuestion(q.id, round.id)}
-              onCancelEdit={onCancelEditQuestion}
+              isEditing={editor.editingQuestionId === q.id}
+              editText={editor.editText}
+              editDuration={editor.editDuration}
+              onEditTextChange={(value) => setEditorField('editText', value)}
+              onEditDurationChange={(value) => setEditorField('editDuration', value)}
+              onStart={() => handleStartQuestion(q.id)}
+              onEdit={() => startEditQuestion(q)}
+              onDelete={() => handleDeleteQuestion(q)}
+              onSave={() => saveEditQuestion(q.id, round.id)}
+              onCancelEdit={cancelEditQuestion}
             />
           </li>
         ))}
@@ -156,11 +139,11 @@ export function RoundCard({
 
       {sessionStatus !== 'ACTIVE' && (
         <>
-          {addQuestionRoundId === round.id ? (
-            <form onSubmit={(e) => onAddQuestion(e, round.id)} className="flex flex-col gap-2">
+          {editor.addQuestionRoundId === round.id ? (
+            <form onSubmit={(e) => addQuestion(e, round.id)} className="flex flex-col gap-2">
               <input
-                value={questionText}
-                onChange={(e) => onQuestionTextChange(e.target.value)}
+                value={editor.questionText}
+                onChange={(e) => setEditorField('questionText', e.target.value)}
                 placeholder="Текст вопроса"
                 className="w-full border rounded-lg px-4 py-3"
               />
@@ -170,8 +153,8 @@ export function RoundCard({
                   type="number"
                   min={5}
                   max={300}
-                  value={duration}
-                  onChange={(e) => onDurationChange(Number(e.target.value))}
+                  value={editor.duration}
+                  onChange={(e) => setEditorField('duration', Number(e.target.value))}
                   className="w-full sm:w-24 border rounded-lg px-4 py-3"
                   title="Секунды"
                 />
@@ -186,7 +169,7 @@ export function RoundCard({
                 </button>
                 <button
                   type="button"
-                  onClick={onCancelAddQuestion}
+                  onClick={cancelAddQuestion}
                   className="flex-1 border border-stone-300 px-4 py-3 rounded-lg hover:bg-stone-50 min-h-11"
                 >
                   Отмена
@@ -195,7 +178,7 @@ export function RoundCard({
             </form>
           ) : (
             <button
-              onClick={() => onShowAddQuestion(round.id)}
+              onClick={() => setEditorField('addQuestionRoundId', round.id)}
               className="w-full sm:w-auto text-sm text-primary-600 hover:text-primary-700 py-2 font-medium"
             >
               + Добавить вопрос

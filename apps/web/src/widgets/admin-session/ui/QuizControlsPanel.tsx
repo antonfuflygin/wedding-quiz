@@ -1,23 +1,32 @@
-import type { Question, Round } from '@wedding-quiz/shared';
+'use client';
+
+import { useShallow } from 'zustand/react/shallow';
+import { useAdminSessionStore } from '../model/useAdminSessionStore';
 import { QuizControls, getQuizControlHint } from './QuizControls';
 
 interface QuizControlsPanelProps {
-  sessionStatus: string;
-  roundsWithQuestions: number;
-  currentRound: Round | null;
-  currentQuestion: Question | null;
-  onStartQuiz: () => void;
-  onEndQuiz: () => void;
-  onStartRound: (roundId: string) => void;
-  onEndRound: () => void;
-  onEndQuestion: () => void;
   className?: string;
 }
 
-export function QuizControlsPanel({
-  className = '',
-  ...props
-}: QuizControlsPanelProps) {
+function useQuizControlState() {
+  return useAdminSessionStore(
+    useShallow((s) => ({
+      sessionStatus: s.sessionStatus,
+      roundsWithQuestions: s.rounds.filter((round) => round.questions.length > 0).length,
+      currentRound: s.currentRound,
+      currentQuestion: s.currentQuestion,
+      onStartQuiz: s.handleStartQuiz,
+      onEndQuiz: s.handleEndQuiz,
+      onStartRound: s.handleStartRound,
+      onEndRound: s.handleEndRound,
+      onEndQuestion: s.handleEndQuestion,
+    })),
+  );
+}
+
+export function QuizControlsPanel({ className = '' }: QuizControlsPanelProps) {
+  const props = useQuizControlState();
+
   return (
     <section
       className={`bg-white rounded-xl shadow border border-primary-100 p-4 md:p-6 ${className}`}
@@ -28,10 +37,9 @@ export function QuizControlsPanel({
   );
 }
 
-interface MobileQuizControlsBarProps extends QuizControlsPanelProps {}
-
-export function MobileQuizControlsBar(props: MobileQuizControlsBarProps) {
-  const { sessionStatus, roundsWithQuestions, currentRound, ...controlProps } = props;
+export function MobileQuizControlsBar() {
+  const { sessionStatus, roundsWithQuestions, currentRound, ...controlProps } =
+    useQuizControlState();
   const hint = getQuizControlHint(sessionStatus, roundsWithQuestions, currentRound);
 
   return (

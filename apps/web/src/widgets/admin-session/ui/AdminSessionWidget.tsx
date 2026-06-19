@@ -1,8 +1,9 @@
 'use client';
 
+import { useShallow } from 'zustand/react/shallow';
 import { AdminSessionProvider } from '../model/AdminSessionProvider';
 import { AdminSessionEffects } from '../model/useAdminSessionEffects';
-import { useAdminSession } from '../model/useAdminSession';
+import { useAdminSessionStore } from '../model/useAdminSessionStore';
 import { CleanupSection } from './CleanupSection';
 import { CurrentQuestionBanner } from './CurrentQuestionBanner';
 import { CurrentRoundBanner } from './CurrentRoundBanner';
@@ -22,28 +23,21 @@ export function AdminSessionWidget({ slug }: AdminSessionWidgetProps) {
   return (
     <AdminSessionProvider key={slug} slug={slug}>
       <AdminSessionEffects />
-      <AdminSessionContent slug={slug} />
+      <AdminSessionContent />
     </AdminSessionProvider>
   );
 }
 
-function AdminSessionContent({ slug }: AdminSessionWidgetProps) {
-  const session = useAdminSession(slug);
+function AdminSessionContent() {
+  const { sessionStatus, currentQuestion, currentRound } = useAdminSessionStore(
+    useShallow((s) => ({
+      sessionStatus: s.sessionStatus,
+      currentQuestion: s.currentQuestion,
+      currentRound: s.currentRound,
+    })),
+  );
 
-  const hasQuizControls =
-    session.sessionStatus === 'WAITING' || session.sessionStatus === 'ACTIVE';
-
-  const quizControlProps = {
-    sessionStatus: session.sessionStatus,
-    roundsWithQuestions: session.roundsWithQuestions,
-    currentRound: session.currentRound,
-    currentQuestion: session.currentQuestion,
-    onStartQuiz: session.handleStartQuiz,
-    onEndQuiz: session.handleEndQuiz,
-    onStartRound: session.handleStartRound,
-    onEndRound: session.handleEndRound,
-    onEndQuestion: session.handleEndQuestion,
-  };
+  const hasQuizControls = sessionStatus === 'WAITING' || sessionStatus === 'ACTIVE';
 
   return (
     <main
@@ -51,78 +45,28 @@ function AdminSessionContent({ slug }: AdminSessionWidgetProps) {
         hasQuizControls ? 'pb-32 md:pb-8' : ''
       }`}
     >
-      <SessionHeader
-        slug={session.slug}
-        sessionStatus={session.sessionStatus}
-        currentRound={session.currentRound}
-      />
+      <SessionHeader />
 
-      {session.currentQuestion && (
-        <CurrentQuestionBanner
-          question={session.currentQuestion}
-          remainingSeconds={session.remainingSeconds}
-        />
-      )}
+      {currentQuestion && <CurrentQuestionBanner />}
 
-      {session.currentRound && !session.currentQuestion && (
-        <CurrentRoundBanner round={session.currentRound} />
-      )}
+      {currentRound && !currentQuestion && <CurrentRoundBanner />}
 
-      <PlayerLinkSection
-        playerUrl={session.playerUrl}
-        copied={session.copied}
-        onCopy={session.copyLink}
-      />
+      <PlayerLinkSection />
 
       <div className="grid md:grid-cols-2 gap-4 md:gap-6 mb-4 md:mb-6">
-        <PlayersList players={session.players} />
-        <QuizControlsPanel className="hidden md:block" {...quizControlProps} />
+        <PlayersList />
+        <QuizControlsPanel className="hidden md:block" />
       </div>
 
-      <LiveAnswersSection answers={session.answers} />
+      <LiveAnswersSection />
 
-      <RoundsSection
-        rounds={session.rounds}
-        sessionStatus={session.sessionStatus}
-        currentRound={session.currentRound}
-        currentQuestion={session.currentQuestion}
-        roundTitle={session.roundTitle}
-        editingRoundId={session.editingRoundId}
-        editingQuestionId={session.editingQuestionId}
-        editRoundTitle={session.editRoundTitle}
-        editText={session.editText}
-        editDuration={session.editDuration}
-        addQuestionRoundId={session.addQuestionRoundId}
-        questionText={session.questionText}
-        duration={session.duration}
-        loading={session.loading}
-        onRoundTitleChange={session.setRoundTitle}
-        onEditRoundTitleChange={session.setEditRoundTitle}
-        onEditTextChange={session.setEditText}
-        onEditDurationChange={session.setEditDuration}
-        onQuestionTextChange={session.setQuestionText}
-        onDurationChange={session.setDuration}
-        onAddRound={session.addRound}
-        onStartRound={session.handleStartRound}
-        onStartQuestion={session.handleStartQuestion}
-        onEditRound={session.startEditRound}
-        onDeleteRound={session.handleDeleteRound}
-        onSaveRound={session.saveEditRound}
-        onCancelEditRound={session.cancelEditRound}
-        onEditQuestion={session.startEditQuestion}
-        onDeleteQuestion={session.handleDeleteQuestion}
-        onSaveQuestion={session.saveEditQuestion}
-        onCancelEditQuestion={session.cancelEditQuestion}
-        onAddQuestion={session.addQuestion}
-        onShowAddQuestion={session.setAddQuestionRoundId}
-        onCancelAddQuestion={session.cancelAddQuestion}
-      />
+      <RoundsSection />
 
-      <CleanupSection loading={session.cleanupLoading} onCleanup={session.handleCleanup} />
+      <CleanupSection />
 
-      {session.summary && <SummarySection summary={session.summary} />}
+      <SummarySection />
 
-      {hasQuizControls && <MobileQuizControlsBar {...quizControlProps} />}
+      {hasQuizControls && <MobileQuizControlsBar />}
     </main>
   );
 }

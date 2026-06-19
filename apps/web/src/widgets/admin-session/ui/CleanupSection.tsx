@@ -1,9 +1,16 @@
-interface CleanupSectionProps {
-  loading: boolean;
-  onCleanup: () => void;
-}
+'use client';
 
-export function CleanupSection({ loading, onCleanup }: CleanupSectionProps) {
+import { useShallow } from 'zustand/react/shallow';
+import { useAdminSessionStore } from '../model/useAdminSessionStore';
+
+export function CleanupSection() {
+  const { cleanupLoading, handleCleanup } = useAdminSessionStore(
+    useShallow((s) => ({
+      cleanupLoading: s.cleanupLoading,
+      handleCleanup: s.handleCleanup,
+    })),
+  );
+
   return (
     <section className="bg-white rounded-xl shadow border border-primary-100 p-4 md:p-6 mb-4 md:mb-6">
       <h2 className="font-semibold text-base sm:text-lg mb-2">Очистка данных</h2>
@@ -12,11 +19,11 @@ export function CleanupSection({ loading, onCleanup }: CleanupSectionProps) {
         её данные и общий банк вопросов сохраняются.
       </p>
       <button
-        onClick={onCleanup}
-        disabled={loading}
+        onClick={handleCleanup}
+        disabled={cleanupLoading}
         className="w-full sm:w-auto bg-red-600 text-white px-4 py-3 rounded-lg hover:bg-red-700 disabled:opacity-50 text-sm font-medium min-h-11"
       >
-        {loading ? 'Удаление...' : 'Очистить прошлые сессии'}
+        {cleanupLoading ? 'Удаление...' : 'Очистить прошлые сессии'}
       </button>
     </section>
   );

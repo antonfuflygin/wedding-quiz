@@ -3,7 +3,6 @@ import { IconActionButtons } from './IconActionButtons';
 
 interface QuestionItemProps {
   question: Question;
-  roundId: string;
   sessionStatus: string;
   isActiveRound: boolean;
   hasCurrentQuestion: boolean;

@@ -1,10 +1,10 @@
-import type { AnswerRow } from '@/entities/answer';
+'use client';
 
-interface LiveAnswersSectionProps {
-  answers: AnswerRow[];
-}
+import { useAdminSessionStore } from '../model/useAdminSessionStore';
 
-export function LiveAnswersSection({ answers }: LiveAnswersSectionProps) {
+export function LiveAnswersSection() {
+  const answers = useAdminSessionStore((s) => s.answers);
+
   return (
     <section className="bg-white rounded-xl shadow border border-primary-100 p-4 md:p-6 mb-4 md:mb-6">
       <h2 className="font-semibold text-base sm:text-lg mb-4">Ответы в реальном времени</h2>

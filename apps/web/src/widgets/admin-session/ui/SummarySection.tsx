@@ -1,10 +1,12 @@
-import type { QuizEndedPayload } from '@wedding-quiz/shared';
+'use client';
 
-interface SummarySectionProps {
-  summary: QuizEndedPayload['summary'];
-}
+import { useAdminSessionStore } from '../model/useAdminSessionStore';
 
-export function SummarySection({ summary }: SummarySectionProps) {
+export function SummarySection() {
+  const summary = useAdminSessionStore((s) => s.summary);
+
+  if (!summary) return null;
+
   return (
     <section className="bg-white rounded-xl shadow border border-primary-100 p-4 md:p-6">
       <h2 className="font-semibold text-base sm:text-lg mb-4">Итоговая сводка</h2>

@@ -1,12 +1,17 @@
-import type { Round } from '@wedding-quiz/shared';
+'use client';
 
-interface SessionHeaderProps {
-  slug: string;
-  sessionStatus: string;
-  currentRound: Round | null;
-}
+import { useShallow } from 'zustand/react/shallow';
+import { useAdminSessionStore } from '../model/useAdminSessionStore';
 
-export function SessionHeader({ slug, sessionStatus, currentRound }: SessionHeaderProps) {
+export function SessionHeader() {
+  const { slug, sessionStatus, currentRound } = useAdminSessionStore(
+    useShallow((s) => ({
+      slug: s.slug,
+      sessionStatus: s.sessionStatus,
+      currentRound: s.currentRound,
+    })),
+  );
+
   const statusLabel =
     sessionStatus === 'WAITING' ? 'Ожидание' : sessionStatus === 'ACTIVE' ? 'Активна' : '';
   const statusBadgeClass =

@@ -1,79 +1,22 @@
-import type { Question, Round, RoundWithQuestions } from '@wedding-quiz/shared';
+'use client';
+
+import { useShallow } from 'zustand/react/shallow';
+import { useAdminSessionStore } from '../model/useAdminSessionStore';
 import { RoundCard } from './RoundCard';
 
-interface RoundsSectionProps {
-  rounds: RoundWithQuestions[];
-  sessionStatus: string;
-  currentRound: Round | null;
-  currentQuestion: Question | null;
-  roundTitle: string;
-  editingRoundId: string | null;
-  editingQuestionId: string | null;
-  editRoundTitle: string;
-  editText: string;
-  editDuration: number;
-  addQuestionRoundId: string | null;
-  questionText: string;
-  duration: number;
-  loading: boolean;
-  onRoundTitleChange: (value: string) => void;
-  onEditRoundTitleChange: (value: string) => void;
-  onEditTextChange: (value: string) => void;
-  onEditDurationChange: (value: number) => void;
-  onQuestionTextChange: (value: string) => void;
-  onDurationChange: (value: number) => void;
-  onAddRound: (e: React.FormEvent) => void;
-  onStartRound: (roundId: string) => void;
-  onStartQuestion: (questionId: string) => void;
-  onEditRound: (round: Round) => void;
-  onDeleteRound: (round: Round) => void;
-  onSaveRound: (roundId: string) => void;
-  onCancelEditRound: () => void;
-  onEditQuestion: (question: Question) => void;
-  onDeleteQuestion: (question: Question) => void;
-  onSaveQuestion: (questionId: string, roundId: string) => void;
-  onCancelEditQuestion: () => void;
-  onAddQuestion: (e: React.FormEvent, roundId: string) => void;
-  onShowAddQuestion: (roundId: string) => void;
-  onCancelAddQuestion: () => void;
-}
+export function RoundsSection() {
+  const { rounds, sessionStatus, editor, loading, setEditorField, addRound } =
+    useAdminSessionStore(
+      useShallow((s) => ({
+        rounds: s.rounds,
+        sessionStatus: s.sessionStatus,
+        editor: s.editor,
+        loading: s.loading,
+        setEditorField: s.setEditorField,
+        addRound: s.addRound,
+      })),
+    );
 
-export function RoundsSection({
-  rounds,
-  sessionStatus,
-  currentRound,
-  currentQuestion,
-  roundTitle,
-  editingRoundId,
-  editingQuestionId,
-  editRoundTitle,
-  editText,
-  editDuration,
-  addQuestionRoundId,
-  questionText,
-  duration,
-  loading,
-  onRoundTitleChange,
-  onEditRoundTitleChange,
-  onEditTextChange,
-  onEditDurationChange,
-  onQuestionTextChange,
-  onDurationChange,
-  onAddRound,
-  onStartRound,
-  onStartQuestion,
-  onEditRound,
-  onDeleteRound,
-  onSaveRound,
-  onCancelEditRound,
-  onEditQuestion,
-  onDeleteQuestion,
-  onSaveQuestion,
-  onCancelEditQuestion,
-  onAddQuestion,
-  onShowAddQuestion,
-  onCancelAddQuestion,
-}: RoundsSectionProps) {
   return (
     <section className="bg-white rounded-xl shadow border border-primary-100 p-4 md:p-6 mb-4 md:mb-6">
       <h2 className="font-semibold text-base sm:text-lg mb-1">Раунды и вопросы</h2>
@@ -82,10 +25,10 @@ export function RoundsSection({
       </p>
 
       {sessionStatus !== 'ACTIVE' && (
-        <form onSubmit={onAddRound} className="flex flex-col gap-2 mb-6">
+        <form onSubmit={addRound} className="flex flex-col gap-2 mb-6">
           <input
-            value={roundTitle}
-            onChange={(e) => onRoundTitleChange(e.target.value)}
+            value={editor.roundTitle}
+            onChange={(e) => setEditorField('roundTitle', e.target.value)}
             placeholder="Название раунда"
             className="w-full border rounded-lg px-4 py-3"
           />
@@ -103,42 +46,7 @@ export function RoundsSection({
         {rounds.length === 0 ? (
           <p className="text-gray-400 text-sm">Раундов пока нет</p>
         ) : (
-          rounds.map((round) => (
-            <RoundCard
-              key={round.id}
-              round={round}
-              sessionStatus={sessionStatus}
-              currentRound={currentRound}
-              currentQuestion={currentQuestion}
-              editingRoundId={editingRoundId}
-              editingQuestionId={editingQuestionId}
-              editRoundTitle={editRoundTitle}
-              editText={editText}
-              editDuration={editDuration}
-              addQuestionRoundId={addQuestionRoundId}
-              questionText={questionText}
-              duration={duration}
-              loading={loading}
-              onEditRoundTitleChange={onEditRoundTitleChange}
-              onEditTextChange={onEditTextChange}
-              onEditDurationChange={onEditDurationChange}
-              onQuestionTextChange={onQuestionTextChange}
-              onDurationChange={onDurationChange}
-              onStartRound={onStartRound}
-              onStartQuestion={onStartQuestion}
-              onEditRound={onEditRound}
-              onDeleteRound={onDeleteRound}
-              onSaveRound={onSaveRound}
-              onCancelEditRound={onCancelEditRound}
-              onEditQuestion={onEditQuestion}
-              onDeleteQuestion={onDeleteQuestion}
-              onSaveQuestion={onSaveQuestion}
-              onCancelEditQuestion={onCancelEditQuestion}
-              onAddQuestion={onAddQuestion}
-              onShowAddQuestion={onShowAddQuestion}
-              onCancelAddQuestion={onCancelAddQuestion}
-            />
-          ))
+          rounds.map((round) => <RoundCard key={round.id} round={round} />)
         )}
       </div>
     </section>

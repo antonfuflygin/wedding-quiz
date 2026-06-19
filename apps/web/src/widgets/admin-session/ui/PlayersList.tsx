@@ -1,10 +1,10 @@
-import type { Player } from '@wedding-quiz/shared';
+'use client';
 
-interface PlayersListProps {
-  players: Player[];
-}
+import { useAdminSessionStore } from '../model/useAdminSessionStore';
 
-export function PlayersList({ players }: PlayersListProps) {
+export function PlayersList() {
+  const players = useAdminSessionStore((s) => s.players);
+
   return (
     <section className="bg-white rounded-xl shadow border border-primary-100 p-4 md:p-6">
       <h2 className="font-semibold text-base sm:text-lg mb-3">Участники ({players.length})</h2>
