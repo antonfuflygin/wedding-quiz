@@ -1,8 +1,8 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import { api } from '@/lib/api';
-import { clearAdminToken, getAdminToken, setAdminToken } from '@/lib/auth';
+import { api } from '@/shared/api';
+import { clearAdminToken, getAdminToken, setAdminToken } from '@/shared/lib/auth';
 
 export default function AdminLayout({ children }: { children: React.ReactNode }) {
   const [authenticated, setAuthenticated] = useState(false);

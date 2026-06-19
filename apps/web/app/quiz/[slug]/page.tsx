@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, useCallback } from 'react';
 import { useParams } from 'next/navigation';
-import { io, Socket } from 'socket.io-client';
+import type { Socket } from 'socket.io-client';
 import {
   SocketEvents,
   type PlayerScreenState,
@@ -10,23 +10,8 @@ import {
   type Round,
   type SessionStatePayload,
 } from '@wedding-quiz/shared';
-import { getSocketUrl } from '@/lib/api';
-
-const STORAGE_KEY = 'wedding-quiz-player';
-
-function getStoredPlayer(slug: string): { playerId: string; username: string } | null {
-  if (typeof window === 'undefined') return null;
-  try {
-    const raw = localStorage.getItem(`${STORAGE_KEY}:${slug}`);
-    return raw ? JSON.parse(raw) : null;
-  } catch {
-    return null;
-  }
-}
-
-function storePlayer(slug: string, playerId: string, username: string) {
-  localStorage.setItem(`${STORAGE_KEY}:${slug}`, JSON.stringify({ playerId, username }));
-}
+import { getStoredPlayer, storePlayer } from '@/shared/lib/storage';
+import { createSocket } from '@/shared/lib/socket';
 
 export default function QuizPlayerPage() {
   const params = useParams();
@@ -88,7 +73,7 @@ export default function QuizPlayerPage() {
         socketRef.current.disconnect();
       }
 
-      const s = io(getSocketUrl(), { transports: ['websocket', 'polling'] });
+      const s = createSocket();
       socketRef.current = s;
 
       s.on(SocketEvents.SESSION_STATE, (state: SessionStatePayload) => {

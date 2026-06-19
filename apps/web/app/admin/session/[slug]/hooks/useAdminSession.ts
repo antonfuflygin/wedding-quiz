@@ -1,7 +1,6 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import { io, Socket } from 'socket.io-client';
 import {
   SocketEvents,
   type Question,
@@ -11,10 +10,12 @@ import {
   type Round,
   type RoundWithQuestions,
 } from '@wedding-quiz/shared';
-import { api, getSocketUrl } from '@/lib/api';
-import { getAdminToken } from '@/lib/auth';
-import type { AnswerRow } from '../types';
-import { getErrorMessage, normalizeSessionStatus } from '../utils';
+import type { AnswerRow } from '@/entities/answer';
+import { normalizeSessionStatus } from '@/entities/session';
+import { api } from '@/shared/api';
+import { getAdminToken } from '@/shared/lib/auth';
+import { getErrorMessage } from '@/shared/lib/error';
+import { createSocket } from '@/shared/lib/socket';
 
 export function useAdminSession(slug: string) {
   const [playerUrl, setPlayerUrl] = useState('');
@@ -80,7 +81,7 @@ export function useAdminSession(slug: string) {
   }, [slug, loadData]);
 
   useEffect(() => {
-    const socket: Socket = io(getSocketUrl(), { transports: ['websocket', 'polling'] });
+    const socket = createSocket();
 
     socket.on('connect', () => {
       const token = getAdminToken();

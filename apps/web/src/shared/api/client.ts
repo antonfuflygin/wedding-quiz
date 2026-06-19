@@ -6,7 +6,7 @@ import type {
   RoundWithQuestions,
   SessionDetailResponse,
 } from '@wedding-quiz/shared';
-import { getAdminToken } from './auth';
+import { getAdminToken } from '../lib/auth';
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001';
 

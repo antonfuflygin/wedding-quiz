@@ -15,7 +15,8 @@
     "incremental": true,
     "plugins": [{ "name": "next" }],
     "paths": {
-      "@/*": ["./*"],
+      "@/*": ["./src/*"],
+      "@/app/*": ["./app/*"],
       "@wedding-quiz/shared": ["../../packages/shared/src"]
     }
   },

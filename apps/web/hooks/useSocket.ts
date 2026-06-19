@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { io, Socket } from 'socket.io-client';
-import { getSocketUrl } from '@/lib/api';
+import { getSocketUrl } from '@/shared/api';
 
 export function useSocket() {
   const socketRef = useRef<Socket | null>(null);

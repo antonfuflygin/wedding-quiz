@@ -1,4 +1,4 @@
-import type { AnswerRow } from '../types';
+import type { AnswerRow } from '@/entities/answer';
 
 interface LiveAnswersSectionProps {
   answers: AnswerRow[];
