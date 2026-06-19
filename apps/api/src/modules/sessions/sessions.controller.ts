@@ -1,0 +1,104 @@
+import { Controller, Get, Post, Param, Query, UseGuards } from '@nestjs/common';
+import { SocketEvents } from '@wedding-quiz/shared';
+import { QuizService } from '../quiz/quiz.service';
+import { QuizGateway } from '../../gateway/quiz.gateway';
+import { AdminAuthGuard } from '../admin/admin-auth.guard';
+
+@Controller('api/sessions')
+@UseGuards(AdminAuthGuard)
+export class SessionsController {
+  constructor(
+    private readonly quizService: QuizService,
+    private readonly gateway: QuizGateway,
+  ) {}
+
+  @Post()
+  create() {
+    return this.quizService.createSession();
+  }
+
+  @Get(':slug')
+  get(@Param('slug') slug: string) {
+    return this.quizService.getSession(slug);
+  }
+
+  @Post(':slug/start')
+  async start(@Param('slug') slug: string) {
+    const session = await this.quizService.startQuiz(slug);
+    this.gateway.emitQuizStarted(slug);
+    return session;
+  }
+
+  @Post(':slug/end')
+  async end(@Param('slug') slug: string) {
+    const session = await this.quizService.endQuiz(slug);
+    await this.gateway.emitQuizEnded(slug);
+    return session;
+  }
+
+  @Post(':slug/rounds/:roundId/start')
+  async startRound(
+    @Param('slug') slug: string,
+    @Param('roundId') roundId: string,
+  ) {
+    const result = await this.quizService.startRound(slug, roundId);
+    this.gateway.emitRoundStart(slug, result.round);
+    return result;
+  }
+
+  @Post(':slug/rounds/end')
+  async endRound(@Param('slug') slug: string) {
+    const result = await this.quizService.endRound(slug);
+    this.gateway.server
+      .to(this.quizService.roomName(slug))
+      .emit(SocketEvents.ROUND_END, { roundId: result.roundId });
+    return result;
+  }
+
+  @Post(':slug/questions/:questionId/start')
+  async startQuestion(
+    @Param('slug') slug: string,
+    @Param('questionId') questionId: string,
+  ) {
+    const result = await this.quizService.startQuestion(slug, questionId);
+    this.gateway.emitQuestionStart(
+      slug,
+      result.question,
+      result.endsAt,
+      result.durationSeconds,
+    );
+    return result;
+  }
+
+  @Post(':slug/questions/end')
+  async endQuestion(@Param('slug') slug: string) {
+    const result = await this.quizService.endQuestion(slug);
+    this.gateway.server
+      .to(this.quizService.roomName(slug))
+      .emit(SocketEvents.QUESTION_END, { questionId: result.questionId });
+    return result;
+  }
+
+  @Get(':slug/players')
+  getPlayers(@Param('slug') slug: string) {
+    return this.quizService.getPlayers(slug);
+  }
+
+  @Get(':slug/answers')
+  getAnswers(
+    @Param('slug') slug: string,
+    @Query('questionId') questionId?: string,
+  ) {
+    return this.quizService.getAnswers(slug, questionId);
+  }
+
+  @Get(':slug/summary')
+  getSummary(@Param('slug') slug: string) {
+    return this.quizService.getQuizSummary(slug);
+  }
+
+  @Post(':slug/cleanup')
+  cleanup(@Param('slug') slug: string) {
+    return this.quizService.cleanupPastSessions(slug);
+  }
+}
