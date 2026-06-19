@@ -1,49 +1,79 @@
 'use client';
 
-import { useRef } from 'react';
-import { useCopyPlayerLink } from '@/features/copy-player-link';
-import { useLiveAnswers } from '@/features/live-answers';
-import { useManageRounds, type ManageRoundsSync } from '@/features/manage-rounds';
-import { useQuizControl } from '@/features/quiz-control';
-import { useSessionCleanup } from '@/features/session-cleanup';
+import { useShallow } from 'zustand/react/shallow';
+import type { RoundsEditorState } from '@/features/manage-rounds';
+import type { AdminSessionStore } from './store';
+import { useAdminSessionStore } from './useAdminSessionStore';
 
-export function useAdminSession(slug: string) {
-  const clearAnswersRef = useRef<() => void>(() => {});
-  const syncRef = useRef<ManageRoundsSync>({
-    currentRound: null,
-    currentQuestion: null,
-    setCurrentRound: () => {},
-    setCurrentQuestion: () => {},
-  });
-
-  const copyLink = useCopyPlayerLink(slug);
-  const cleanup = useSessionCleanup(slug);
-  const manageRounds = useManageRounds(syncRef);
-  const { socket, ...quizControl } = useQuizControl(slug, {
-    setRounds: manageRounds.setRounds,
-    clearAnswersRef,
-  });
-  const liveAnswers = useLiveAnswers(socket);
-
-  clearAnswersRef.current = liveAnswers.clearAnswers;
-  syncRef.current = {
-    currentRound: quizControl.currentRound,
-    currentQuestion: quizControl.currentQuestion,
-    setCurrentRound: quizControl.setCurrentRound,
-    setCurrentQuestion: quizControl.setCurrentQuestion,
-  };
-
-  const roundsWithQuestions = manageRounds.rounds.filter((round) => round.questions.length > 0).length;
-
+function editorView(editor: RoundsEditorState, setEditorField: AdminSessionStore['setEditorField']) {
   return {
-    slug,
-    ...copyLink,
-    ...cleanup,
-    ...liveAnswers,
-    ...manageRounds,
-    ...quizControl,
-    roundsWithQuestions,
+    roundTitle: editor.roundTitle,
+    setRoundTitle: (value: string) => setEditorField('roundTitle', value),
+    editingRoundId: editor.editingRoundId,
+    editingQuestionId: editor.editingQuestionId,
+    editRoundTitle: editor.editRoundTitle,
+    setEditRoundTitle: (value: string) => setEditorField('editRoundTitle', value),
+    editText: editor.editText,
+    setEditText: (value: string) => setEditorField('editText', value),
+    editDuration: editor.editDuration,
+    setEditDuration: (value: number) => setEditorField('editDuration', value),
+    addQuestionRoundId: editor.addQuestionRoundId,
+    setAddQuestionRoundId: (value: string | null) => setEditorField('addQuestionRoundId', value),
+    questionText: editor.questionText,
+    setQuestionText: (value: string) => setEditorField('questionText', value),
+    duration: editor.duration,
+    setDuration: (value: number) => setEditorField('duration', value),
   };
 }
 
-export type AdminSessionState = ReturnType<typeof useAdminSession>;
+export function useAdminSession(_slug: string) {
+  const store = useAdminSessionStore(
+    useShallow((s) => ({
+      slug: s.slug,
+      players: s.players,
+      currentRound: s.currentRound,
+      currentQuestion: s.currentQuestion,
+      remainingSeconds: s.remainingSeconds,
+      sessionStatus: s.sessionStatus,
+      summary: s.summary,
+      answers: s.answers,
+      rounds: s.rounds,
+      loading: s.loading,
+      editor: s.editor,
+      playerUrl: s.playerUrl,
+      copied: s.copied,
+      cleanupLoading: s.cleanupLoading,
+      setEditorField: s.setEditorField,
+      handleStartQuiz: s.handleStartQuiz,
+      handleEndQuiz: s.handleEndQuiz,
+      handleStartRound: s.handleStartRound,
+      handleEndRound: s.handleEndRound,
+      handleStartQuestion: s.handleStartQuestion,
+      handleEndQuestion: s.handleEndQuestion,
+      addRound: s.addRound,
+      addQuestion: s.addQuestion,
+      cancelAddQuestion: s.cancelAddQuestion,
+      startEditQuestion: s.startEditQuestion,
+      cancelEditQuestion: s.cancelEditQuestion,
+      saveEditQuestion: s.saveEditQuestion,
+      handleDeleteQuestion: s.handleDeleteQuestion,
+      startEditRound: s.startEditRound,
+      cancelEditRound: s.cancelEditRound,
+      saveEditRound: s.saveEditRound,
+      handleDeleteRound: s.handleDeleteRound,
+      copyLink: s.copyLink,
+      handleCleanup: s.handleCleanup,
+    })),
+  );
+
+  const { editor, setEditorField, rounds, ...rest } = store;
+
+  return {
+    ...rest,
+    ...editorView(editor, setEditorField),
+    rounds,
+    roundsWithQuestions: rounds.filter((round) => round.questions.length > 0).length,
+  };
+}
+
+export type AdminSessionViewState = ReturnType<typeof useAdminSession>;

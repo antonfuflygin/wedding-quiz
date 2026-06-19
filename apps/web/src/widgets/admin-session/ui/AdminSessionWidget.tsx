@@ -1,5 +1,7 @@
 'use client';
 
+import { AdminSessionProvider } from '../model/AdminSessionProvider';
+import { AdminSessionEffects } from '../model/useAdminSessionEffects';
 import { useAdminSession } from '../model/useAdminSession';
 import { CleanupSection } from './CleanupSection';
 import { CurrentQuestionBanner } from './CurrentQuestionBanner';
@@ -17,6 +19,15 @@ interface AdminSessionWidgetProps {
 }
 
 export function AdminSessionWidget({ slug }: AdminSessionWidgetProps) {
+  return (
+    <AdminSessionProvider key={slug} slug={slug}>
+      <AdminSessionEffects />
+      <AdminSessionContent slug={slug} />
+    </AdminSessionProvider>
+  );
+}
+
+function AdminSessionContent({ slug }: AdminSessionWidgetProps) {
   const session = useAdminSession(slug);
 
   const hasQuizControls =

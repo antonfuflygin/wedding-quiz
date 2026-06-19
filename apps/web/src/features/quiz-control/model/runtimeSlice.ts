@@ -1,0 +1,182 @@
+import type { StateCreator } from 'zustand';
+import type { Question, Round } from '@wedding-quiz/shared';
+import type { AnswersActions } from '@/features/live-answers/model/types';
+import type { RoundsState } from '@/features/manage-rounds/model/editorTypes';
+import { normalizeSessionStatus } from '@/entities/session';
+import { api } from '@/shared/api';
+import { getErrorMessage } from '@/shared/lib/error';
+import type { QuizSummary, RuntimeSlice } from './types';
+
+type RuntimeStore = RuntimeSlice & AnswersActions & Pick<RoundsState, 'rounds'>;
+
+export const createRuntimeSlice =
+  (slug: string): StateCreator<RuntimeStore, [], [], RuntimeSlice> =>
+  (set, get) => ({
+    slug,
+    socket: null,
+    players: [],
+    sessionStatus: 'WAITING',
+    currentRound: null,
+    currentQuestion: null,
+    remainingSeconds: 0,
+    summary: null,
+
+    setSocket: (socket) => set({ socket }),
+
+    loadData: async () => {
+      const [session, rs, pls] = await Promise.all([
+        api.getSession(slug),
+        api.getRounds(),
+        api.getPlayers(slug),
+      ]);
+      const status = normalizeSessionStatus(session.status);
+      const remainingSeconds =
+        session.questionEndsAt && status === 'ACTIVE'
+          ? Math.max(
+              0,
+              Math.ceil((new Date(session.questionEndsAt).getTime() - Date.now()) / 1000),
+            )
+          : 0;
+
+      let summary: QuizSummary | null = null;
+      if (status === 'WAITING') {
+        try {
+          const summaryData = await api.getQuizSummary(slug);
+          summary = summaryData.answers.length > 0 ? summaryData : null;
+        } catch {
+          summary = null;
+        }
+      }
+
+      set({
+        sessionStatus: status,
+        rounds: rs,
+        players: pls,
+        currentRound: status === 'ACTIVE' ? session.currentRound : null,
+        currentQuestion: status === 'ACTIVE' ? session.currentQuestion : null,
+        remainingSeconds,
+        summary,
+      });
+    },
+
+    setPlayerList: (players) => set({ players }),
+
+    playerJoined: (player) =>
+      set((state) => {
+        if (state.players.find((p) => p.id === player.id)) return state;
+        return { players: [...state.players, player] };
+      }),
+
+    playerLeft: (playerId) =>
+      set((state) => ({ players: state.players.filter((p) => p.id !== playerId) })),
+
+    roundStarted: (round) => {
+      get().clearAnswers();
+      set({ currentRound: round, currentQuestion: null });
+    },
+
+    roundEnded: () => {
+      get().clearAnswers();
+      set({ currentRound: null, currentQuestion: null, remainingSeconds: 0 });
+    },
+
+    questionStarted: (question) => {
+      get().clearAnswers();
+      set({ currentQuestion: question });
+    },
+
+    questionEnded: () => set({ currentQuestion: null, remainingSeconds: 0 }),
+
+    timerSync: (remainingSeconds) => set({ remainingSeconds }),
+
+    quizStarted: () => {
+      set({
+        sessionStatus: 'ACTIVE',
+        currentRound: null,
+        currentQuestion: null,
+      });
+    },
+
+    quizEnded: (summary: QuizSummary) => {
+      get().clearAnswers();
+      set({
+        sessionStatus: 'WAITING',
+        summary,
+        currentRound: null,
+        currentQuestion: null,
+        remainingSeconds: 0,
+      });
+    },
+
+    handleStartQuiz: async () => {
+      try {
+        await api.startQuiz(slug);
+        get().clearAnswers();
+        set({
+          sessionStatus: 'ACTIVE',
+          summary: null,
+          currentRound: null,
+          currentQuestion: null,
+          remainingSeconds: 0,
+        });
+      } catch (err) {
+        alert(getErrorMessage(err));
+      }
+    },
+
+    handleEndQuiz: async () => {
+      try {
+        await api.endQuiz(slug);
+        get().clearAnswers();
+        const summaryData = await api.getQuizSummary(slug);
+        set({
+          sessionStatus: 'WAITING',
+          currentRound: null,
+          currentQuestion: null,
+          remainingSeconds: 0,
+          summary: summaryData.answers.length > 0 ? summaryData : null,
+        });
+      } catch (err) {
+        alert(getErrorMessage(err));
+      }
+    },
+
+    handleStartRound: async (roundId) => {
+      try {
+        const result = await api.startRound(slug, roundId);
+        get().clearAnswers();
+        set({ currentRound: result.round, currentQuestion: null });
+      } catch (err) {
+        alert(getErrorMessage(err));
+      }
+    },
+
+    handleEndRound: async () => {
+      try {
+        await api.endRound(slug);
+        get().clearAnswers();
+        set({ currentRound: null, currentQuestion: null, remainingSeconds: 0 });
+      } catch (err) {
+        alert(getErrorMessage(err));
+      }
+    },
+
+    handleStartQuestion: async (questionId) => {
+      try {
+        const result = await api.startQuestion(slug, questionId);
+        get().clearAnswers();
+        set({ currentQuestion: result.question });
+      } catch (err) {
+        alert(getErrorMessage(err));
+      }
+    },
+
+    handleEndQuestion: async () => {
+      try {
+        await api.endQuestion(slug);
+        set({ currentQuestion: null, remainingSeconds: 0 });
+      } catch (err) {
+        alert(getErrorMessage(err));
+      }
+    },
+  });

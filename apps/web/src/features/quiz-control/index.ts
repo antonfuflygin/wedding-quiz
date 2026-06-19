@@ -1,1 +1,8 @@
-export { useQuizControl } from './model/useQuizControl';
+export { createRuntimeSlice } from './model/runtimeSlice';
+export type {
+  QuizSummary,
+  RuntimeActions,
+  RuntimeSlice,
+  RuntimeState,
+  SessionStatus,
+} from './model/types';
