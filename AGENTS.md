@@ -132,23 +132,48 @@ src/
 
 ## Frontend (apps/web)
 
-```
-app/
-├── page.tsx                   # лендинг
-├── admin/
-│   ├── layout.tsx             # форма секретного кода (sessionStorage token)
-│   ├── page.tsx               # создание сессии
-│   └── session/[slug]/
-│       ├── page.tsx           # тонкая сборка (~110 строк)
-│       ├── hooks/useAdminSession.ts   # состояние + socket + API
-│       ├── types.ts, utils.ts
-│       └── components/        # UI-секции (SessionHeader, RoundCard, …)
-└── quiz/[slug]/page.tsx       # UI игрока, state machine экранов
+FSD-архитектура: `app → widgets → features → entities → shared` (импорты только вниз).
 
-lib/
-├── api.ts                     # REST-клиент, Authorization header
-└── auth.ts                    # sessionStorage admin token
 ```
+apps/web/
+├── app/                              # только роутинг Next.js
+│   ├── layout.tsx                    # import globals из src
+│   ├── page.tsx                      # <LandingWidget />
+│   ├── admin/
+│   │   ├── layout.tsx                # <AdminAuthGate>{children}</AdminAuthGate>
+│   │   ├── page.tsx                  # <AdminHomeWidget />
+│   │   └── session/[slug]/page.tsx   # <AdminSessionWidget slug={slug} />
+│   └── quiz/[slug]/page.tsx          # <QuizPlayerWidget slug={slug} />
+│
+└── src/
+    ├── shared/
+    │   ├── api/          # REST-клиент (client.ts), getSocketUrl
+    │   ├── lib/          # auth.ts, storage.ts, error.ts, socket.ts
+    │   └── styles/       # globals.css
+    ├── entities/
+    │   ├── session/      # normalizeSessionStatus
+    │   └── answer/       # AnswerRow type
+    ├── features/
+    │   ├── admin-auth/       # login form, token verify
+    │   ├── create-session/
+    │   ├── quiz-control/     # socket listeners, quiz start/end, session state
+    │   ├── manage-rounds/    # CRUD раундов/вопросов
+    │   ├── live-answers/
+    │   ├── copy-player-link/
+    │   ├── session-cleanup/
+    │   ├── join-quiz/
+    │   └── submit-answer/
+    └── widgets/
+        ├── landing/
+        ├── admin-auth-gate/
+        ├── admin-home/
+        ├── admin-session/    # ui/ (секции) + model/useAdminSession (compose)
+        └── quiz-player/      # ui/*Screen.tsx + model/useQuizPlayer
+```
+
+Path aliases (`tsconfig.json`): `@/*` → `./src/*`, `@/app/*` → `./app/*`.
+
+Каждый слайс экспортирует Public API через `index.ts`.
 
 Иконки: `lucide-react` (Pencil, Trash2 в админке).
 
@@ -167,7 +192,7 @@ npm run build -w @wedding-quiz/shared
 1. `AdminService.onModuleInit` создаёт admin с хэшем `ADMIN_CODE`, если нет
 2. Login → `signAdminToken()` (HMAC, TTL 24ч)
 3. `AdminAuthGuard` на REST; `session:admin-join` проверяет token
-4. Frontend: `lib/auth.ts` + `app/admin/layout.tsx`
+4. Frontend: `src/shared/lib/auth.ts` + `widgets/admin-auth-gate`
 
 ## Страницы
 
@@ -182,7 +207,8 @@ npm run build -w @wedding-quiz/shared
 - Минимальный diff, без over-engineering
 - `synchronize: false` — только миграции для схемы БД
 - Новые Socket-события — сначала в `packages/shared`, потом api + web
-- Admin UI: логика в `useAdminSession`, компоненты презентационные
+- Frontend FSD: новый код — в `src/`, route-файлы в `app/` только монтируют widgets
+- Admin UI: compose-хук `widgets/admin-session/model/useAdminSession`, бизнес-логика в features
 - Коммиты и PR — только по явной просьбе пользователя
 - README.md — пользовательская документация; AGENTS.md — контекст для агента
 
