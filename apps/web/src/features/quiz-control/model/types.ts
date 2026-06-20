@@ -12,6 +12,9 @@ export type RuntimeState = {
   sessionStatus: SessionStatus;
   currentRound: Round | null;
   currentQuestion: Question | null;
+  activeRound: Round | null;
+  activeQuestion: Question | null;
+  roundAutoPlay: boolean;
   remainingSeconds: number;
   summary: QuizSummary | null;
 };
@@ -23,9 +26,9 @@ export type RuntimeActions = {
   playerJoined: (player: Player) => void;
   playerLeft: (playerId: string) => void;
   roundStarted: (round: Round) => void;
-  roundEnded: () => void;
+  roundEnded: (payload?: { activeRound?: Round | null; activeQuestion?: Question | null }) => void;
   questionStarted: (question: Question) => void;
-  questionEnded: () => void;
+  questionEnded: (payload?: { activeQuestion?: Question | null }) => void;
   timerSync: (remainingSeconds: number) => void;
   quizStarted: () => void;
   quizEnded: (summary: QuizSummary) => void;
@@ -35,6 +38,7 @@ export type RuntimeActions = {
   handleEndRound: () => Promise<void>;
   handleStartQuestion: (questionId: string) => Promise<void>;
   handleEndQuestion: () => Promise<void>;
+  handleSetActivePosition: (roundId: string, questionId?: string) => Promise<void>;
 };
 
 export type RuntimeSlice = RuntimeState & RuntimeActions;

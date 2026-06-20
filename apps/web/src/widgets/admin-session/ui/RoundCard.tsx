@@ -4,6 +4,7 @@ import type { RoundWithQuestions } from '@wedding-quiz/shared';
 import { useShallow } from 'zustand/react/shallow';
 import { useAdminSessionStore } from '../model/useAdminSessionStore';
 import { IconActionButtons } from './IconActionButtons';
+import { PlaybackButton } from './PlaybackButton';
 import { QuestionItem } from './QuestionItem';
 
 interface RoundCardProps {
@@ -15,11 +16,17 @@ export function RoundCard({ round }: RoundCardProps) {
     sessionStatus,
     currentRound,
     currentQuestion,
+    activeRound,
+    activeQuestion,
+    roundAutoPlay,
     editor,
     loading,
     setEditorField,
     handleStartRound,
+    handleEndRound,
     handleStartQuestion,
+    handleEndQuestion,
+    handleSetActivePosition,
     startEditRound,
     handleDeleteRound,
     saveEditRound,
@@ -35,11 +42,17 @@ export function RoundCard({ round }: RoundCardProps) {
       sessionStatus: s.sessionStatus,
       currentRound: s.currentRound,
       currentQuestion: s.currentQuestion,
+      activeRound: s.activeRound,
+      activeQuestion: s.activeQuestion,
+      roundAutoPlay: s.roundAutoPlay,
       editor: s.editor,
       loading: s.loading,
       setEditorField: s.setEditorField,
       handleStartRound: s.handleStartRound,
+      handleEndRound: s.handleEndRound,
       handleStartQuestion: s.handleStartQuestion,
+      handleEndQuestion: s.handleEndQuestion,
+      handleSetActivePosition: s.handleSetActivePosition,
       startEditRound: s.startEditRound,
       handleDeleteRound: s.handleDeleteRound,
       saveEditRound: s.saveEditRound,
@@ -54,10 +67,33 @@ export function RoundCard({ round }: RoundCardProps) {
   );
 
   const isEditingRound = editor.editingRoundId === round.id && sessionStatus !== 'ACTIVE';
+  const isRunningRound = currentRound?.id === round.id;
+  const isActiveRound = activeRound?.id === round.id;
+  const canSelectActive = sessionStatus === 'WAITING' && round.questions.length > 0;
+  const showRoundPlayback =
+    sessionStatus === 'ACTIVE' &&
+    round.questions.length > 0 &&
+    (!currentRound || isRunningRound);
 
   return (
-    <div className="border border-primary-100 rounded-xl p-3 sm:p-4">
-      <div className="mb-4">
+    <div
+      className={`border rounded-xl overflow-hidden ${
+        isRunningRound
+          ? 'border-green-500 ring-2 ring-green-200'
+          : isActiveRound
+            ? 'border-primary-400 ring-2 ring-primary-100'
+            : 'border-primary-100'
+      }`}
+    >
+      <div
+        className={`border-b p-3 sm:p-4 ${
+          isRunningRound
+            ? 'border-green-200 bg-green-50'
+            : isActiveRound
+              ? 'border-primary-200 bg-primary-50'
+              : 'border-primary-100 bg-primary-50'
+        }`}
+      >
         {isEditingRound ? (
           <div className="flex flex-col gap-2">
             <input
@@ -65,18 +101,18 @@ export function RoundCard({ round }: RoundCardProps) {
               onChange={(e) => setEditorField('editRoundTitle', e.target.value)}
               className="w-full border rounded-lg px-3 py-3"
             />
-            <div className="flex flex-col sm:flex-row gap-2">
+            <div className="flex flex-col gap-2">
               <button
                 type="button"
                 onClick={() => saveEditRound(round.id)}
-                className="flex-1 text-sm bg-primary-500 text-white px-3 py-3 rounded hover:bg-primary-600 min-h-11"
+                className="w-full text-sm bg-primary-500 text-white px-3 py-3 rounded hover:bg-primary-600 min-h-11"
               >
                 Сохранить
               </button>
               <button
                 type="button"
                 onClick={cancelEditRound}
-                className="flex-1 text-sm border border-stone-300 px-3 py-3 rounded hover:bg-stone-50 min-h-11"
+                className="w-full text-sm border border-stone-300 px-3 py-3 rounded hover:bg-stone-50 min-h-11"
               >
                 Отмена
               </button>
@@ -84,108 +120,132 @@ export function RoundCard({ round }: RoundCardProps) {
           </div>
         ) : (
           <div className="flex items-start gap-2">
-            <div className="min-w-0 flex-1">
-              <span className="text-gray-400 text-xs mr-2">Раунд #{round.order}</span>
+            <button
+              type="button"
+              disabled={!canSelectActive}
+              onClick={() => handleSetActivePosition(round.id)}
+              className={`flex flex-col gap-0.5 min-w-0 flex-1 text-left ${
+                canSelectActive ? 'cursor-pointer' : 'cursor-default'
+              }`}
+            >
+              <span className="text-gray-400 text-xs flex items-center gap-2">
+                Раунд #{round.order}
+                {isRunningRound && (
+                  <span className="text-green-700 font-medium">Идёт сейчас</span>
+                )}
+                {!isRunningRound && isActiveRound && (
+                  <span className="text-primary-600 font-medium">Активный</span>
+                )}
+                {isRunningRound && roundAutoPlay && (
+                  <span className="text-amber-700 font-medium">Автопрокрутка</span>
+                )}
+              </span>
               <span className="font-semibold text-base sm:text-lg break-words">{round.title}</span>
-              <span className="text-gray-400 text-xs ml-2">({round.questions.length} вопр.)</span>
-            </div>
-            <div className="flex items-center gap-1.5 shrink-0">
-              {sessionStatus === 'ACTIVE' && !currentRound && round.questions.length > 0 && (
-                <button
-                  onClick={() => handleStartRound(round.id)}
-                  className="text-sm bg-green-600 text-white px-3 py-1.5 rounded hover:bg-green-700 font-medium whitespace-nowrap"
-                >
-                  Запустить
-                </button>
-              )}
-              {sessionStatus !== 'ACTIVE' && (
-                <IconActionButtons
-                  editLabel="Изменить раунд"
-                  deleteLabel="Удалить раунд"
-                  onEdit={() => startEditRound(round)}
-                  onDelete={() => handleDeleteRound(round)}
-                />
-              )}
-            </div>
+              <span className="text-gray-400 text-xs">({round.questions.length} вопр.)</span>
+            </button>
+            {showRoundPlayback && (
+              <PlaybackButton
+                isRunning={isRunningRound}
+                onPlay={() => handleStartRound(round.id)}
+                onPause={handleEndRound}
+                playLabel="Запустить раунд"
+                pauseLabel="Завершить раунд"
+                variant="round"
+              />
+            )}
+            {sessionStatus !== 'ACTIVE' && (
+              <IconActionButtons
+                editLabel="Изменить раунд"
+                deleteLabel="Удалить раунд"
+                onEdit={() => startEditRound(round)}
+                onDelete={() => handleDeleteRound(round)}
+              />
+            )}
           </div>
         )}
       </div>
 
-      <ul className="space-y-2 mb-4">
-        {round.questions.map((q) => (
-          <li
-            key={q.id}
-            className="flex flex-col gap-2 border border-stone-100 rounded-lg p-3 bg-stone-50"
-          >
-            <QuestionItem
-              question={q}
-              sessionStatus={sessionStatus}
-              isActiveRound={currentRound?.id === round.id}
-              hasCurrentQuestion={!!currentQuestion}
-              isEditing={editor.editingQuestionId === q.id}
-              editText={editor.editText}
-              editDuration={editor.editDuration}
-              onEditTextChange={(value) => setEditorField('editText', value)}
-              onEditDurationChange={(value) => setEditorField('editDuration', value)}
-              onStart={() => handleStartQuestion(q.id)}
-              onEdit={() => startEditQuestion(q)}
-              onDelete={() => handleDeleteQuestion(q)}
-              onSave={() => saveEditQuestion(q.id, round.id)}
-              onCancelEdit={cancelEditQuestion}
-            />
-          </li>
-        ))}
-      </ul>
-
-      {sessionStatus !== 'ACTIVE' && (
-        <>
-          {editor.addQuestionRoundId === round.id ? (
-            <form onSubmit={(e) => addQuestion(e, round.id)} className="flex flex-col gap-2">
-              <input
-                value={editor.questionText}
-                onChange={(e) => setEditorField('questionText', e.target.value)}
-                placeholder="Текст вопроса"
-                className="w-full border rounded-lg px-4 py-3"
+      <div className="bg-stone-50">
+        <ul className="divide-y divide-stone-200">
+          {round.questions.map((q) => (
+            <li key={q.id} className="flex flex-col gap-2 p-3 sm:p-4">
+              <QuestionItem
+                question={q}
+                sessionStatus={sessionStatus}
+                isRunning={currentQuestion?.id === q.id}
+                isActive={activeQuestion?.id === q.id}
+                hasCurrentQuestion={!!currentQuestion}
+                roundAutoPlay={roundAutoPlay}
+                canSelectActive={canSelectActive}
+                isEditing={editor.editingQuestionId === q.id}
+                editText={editor.editText}
+                editDuration={editor.editDuration}
+                onEditTextChange={(value) => setEditorField('editText', value)}
+                onEditDurationChange={(value) => setEditorField('editDuration', value)}
+                onSelectActive={() => handleSetActivePosition(round.id, q.id)}
+                onStart={() => handleStartQuestion(q.id)}
+                onPause={handleEndQuestion}
+                onEdit={() => startEditQuestion(q)}
+                onDelete={() => handleDeleteQuestion(q)}
+                onSave={() => saveEditQuestion(q.id, round.id)}
+                onCancelEdit={cancelEditQuestion}
               />
-              <div className="flex gap-2 items-center">
-                <label className="text-xs text-stone-500 shrink-0">Длительность (сек):</label>
+            </li>
+          ))}
+        </ul>
+
+        {sessionStatus !== 'ACTIVE' && (
+          <div
+            className={`px-3 sm:px-4 pb-3 sm:pb-4${round.questions.length === 0 ? ' pt-3 sm:pt-4' : ''}`}
+          >
+            {editor.addQuestionRoundId === round.id ? (
+              <form onSubmit={(e) => addQuestion(e, round.id)} className="flex flex-col gap-2">
                 <input
-                  type="number"
-                  min={5}
-                  max={300}
-                  value={editor.duration}
-                  onChange={(e) => setEditorField('duration', Number(e.target.value))}
-                  className="w-full sm:w-24 border rounded-lg px-4 py-3"
-                  title="Секунды"
+                  value={editor.questionText}
+                  onChange={(e) => setEditorField('questionText', e.target.value)}
+                  placeholder="Текст вопроса"
+                  className="w-full border rounded-lg px-4 py-3"
                 />
-              </div>
-              <div className="flex flex-col sm:flex-row gap-2">
-                <button
-                  type="submit"
-                  disabled={loading}
-                  className="flex-1 bg-primary-500 text-white px-4 py-3 rounded-lg hover:bg-primary-600 disabled:opacity-50 font-medium min-h-11"
-                >
-                  Добавить
-                </button>
-                <button
-                  type="button"
-                  onClick={cancelAddQuestion}
-                  className="flex-1 border border-stone-300 px-4 py-3 rounded-lg hover:bg-stone-50 min-h-11"
-                >
-                  Отмена
-                </button>
-              </div>
-            </form>
-          ) : (
-            <button
-              onClick={() => setEditorField('addQuestionRoundId', round.id)}
-              className="w-full sm:w-auto text-sm text-primary-600 hover:text-primary-700 py-2 font-medium"
-            >
-              + Добавить вопрос
-            </button>
-          )}
-        </>
-      )}
+                <div className="flex flex-col gap-2">
+                  <label className="text-xs text-stone-500">Длительность (сек):</label>
+                  <input
+                    type="number"
+                    min={5}
+                    max={300}
+                    value={editor.duration}
+                    onChange={(e) => setEditorField('duration', Number(e.target.value))}
+                    className="w-full border rounded-lg px-4 py-3"
+                    title="Секунды"
+                  />
+                </div>
+                <div className="flex flex-col gap-2">
+                  <button
+                    type="submit"
+                    disabled={loading}
+                    className="w-full bg-primary-500 text-white px-4 py-3 rounded-lg hover:bg-primary-600 disabled:opacity-50 font-medium min-h-11"
+                  >
+                    Добавить
+                  </button>
+                  <button
+                    type="button"
+                    onClick={cancelAddQuestion}
+                    className="w-full border border-stone-300 px-4 py-3 rounded-lg hover:bg-stone-50 min-h-11"
+                  >
+                    Отмена
+                  </button>
+                </div>
+              </form>
+            ) : (
+              <button
+                onClick={() => setEditorField('addQuestionRoundId', round.id)}
+                className="w-full sm:w-auto text-sm text-primary-600 hover:text-primary-700 py-2 font-medium"
+              >
+                + Добавить вопрос
+              </button>
+            )}
+          </div>
+        )}
+      </div>
     </div>
   );
 }

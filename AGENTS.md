@@ -156,18 +156,16 @@ apps/web/
     ├── features/
     │   ├── admin-auth/       # login form, token verify
     │   ├── create-session/
-    │   ├── quiz-control/     # socket listeners, quiz start/end, session state
-    │   ├── manage-rounds/    # CRUD раундов/вопросов
-    │   ├── live-answers/
-    │   ├── copy-player-link/
-    │   ├── session-cleanup/
+    │   ├── quiz-control/     # createRuntimeSlice — runtime + quiz actions
+    │   ├── manage-rounds/    # createRoundsSlice — CRUD раундов/вопросов + editor
+    │   ├── live-answers/     # createAnswersSlice
     │   ├── join-quiz/
     │   └── submit-answer/
     └── widgets/
         ├── landing/
         ├── admin-auth-gate/
         ├── admin-home/
-        ├── admin-session/    # ui/ (секции) + model/useAdminSession (compose)
+        ├── admin-session/    # Zustand store (widget) + ui/ секции
         └── quiz-player/      # ui/*Screen.tsx + model/useQuizPlayer
 ```
 
@@ -176,6 +174,23 @@ Path aliases (`tsconfig.json`): `@/*` → `./src/*`, `@/app/*` → `./app/*`.
 Каждый слайс экспортирует Public API через `index.ts`.
 
 Иконки: `lucide-react` (Pencil, Trash2 в админке).
+
+### Admin session store
+
+Store scoped на slug через `AdminSessionProvider`; собирается из feature slice factories:
+
+```
+widgets/admin-session/model/
+├── AdminSessionProvider.tsx      # createStore once per slug
+├── useAdminSessionStore.ts       # typed selectors (useStore + context)
+├── useAdminSessionEffects.ts     # единственное место socket + loadData
+└── store/
+    ├── createAdminSessionStore.ts
+    ├── miscSlice.ts              # copy link, cleanup
+    └── types.ts
+```
+
+Feature slices: `createRuntimeSlice` (quiz-control), `createRoundsSlice` (manage-rounds), `createAnswersSlice` (live-answers). UI-секции читают store через селекторы; для нескольких полей — `useShallow` из `zustand/react/shallow`.
 
 ## Shared package
 
@@ -208,7 +223,7 @@ npm run build -w @wedding-quiz/shared
 - `synchronize: false` — только миграции для схемы БД
 - Новые Socket-события — сначала в `packages/shared`, потом api + web
 - Frontend FSD: новый код — в `src/`, route-файлы в `app/` только монтируют widgets
-- Admin UI: compose-хук `widgets/admin-session/model/useAdminSession`, бизнес-логика в features
+- Admin UI: page-scoped Zustand store в `widgets/admin-session/model/` — features экспортируют slice factories (`createRuntimeSlice`, `createRoundsSlice`, `createAnswersSlice`), widget собирает store; UI-секции читают `useAdminSessionStore`; socket/REST side-effects — `useAdminSessionEffects`
 - Коммиты и PR — только по явной просьбе пользователя
 - README.md — пользовательская документация; AGENTS.md — контекст для агента
 

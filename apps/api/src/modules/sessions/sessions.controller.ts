@@ -1,8 +1,9 @@
-import { Controller, Get, Post, Param, Query, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, Param, Patch, Post, Query, UseGuards } from '@nestjs/common';
 import { SocketEvents } from '@wedding-quiz/shared';
 import { QuizService } from '../quiz/quiz.service';
 import { QuizGateway } from '../../gateway/quiz.gateway';
 import { AdminAuthGuard } from '../admin/admin-auth.guard';
+import { SetActivePositionDto } from './dto/set-active-position.dto';
 
 @Controller('api/sessions')
 @UseGuards(AdminAuthGuard)
@@ -22,11 +23,34 @@ export class SessionsController {
     return this.quizService.getSession(slug);
   }
 
+  @Patch(':slug/active')
+  setActive(@Param('slug') slug: string, @Body() dto: SetActivePositionDto) {
+    return this.quizService.setActivePosition(slug, dto.roundId, dto.questionId);
+  }
+
   @Post(':slug/start')
   async start(@Param('slug') slug: string) {
-    const session = await this.quizService.startQuiz(slug);
+    const result = await this.quizService.startQuiz(slug);
     this.gateway.emitQuizStarted(slug);
-    return session;
+    if (result.round) {
+      this.gateway.emitRoundStart(slug, result.round);
+    }
+    if (result.question && result.endsAt && result.durationSeconds != null) {
+      this.gateway.emitQuestionStart(
+        slug,
+        result.question,
+        result.endsAt,
+        result.durationSeconds,
+      );
+    }
+    return {
+      ...result.session,
+      round: result.round,
+      question: result.question,
+      endsAt: result.endsAt,
+      durationSeconds: result.durationSeconds,
+      autoAdvance: result.autoAdvance,
+    };
   }
 
   @Post(':slug/end')
@@ -43,6 +67,12 @@ export class SessionsController {
   ) {
     const result = await this.quizService.startRound(slug, roundId);
     this.gateway.emitRoundStart(slug, result.round);
+    this.gateway.emitQuestionStart(
+      slug,
+      result.question,
+      result.endsAt,
+      result.durationSeconds,
+    );
     return result;
   }
 
@@ -51,7 +81,11 @@ export class SessionsController {
     const result = await this.quizService.endRound(slug);
     this.gateway.server
       .to(this.quizService.roomName(slug))
-      .emit(SocketEvents.ROUND_END, { roundId: result.roundId });
+      .emit(SocketEvents.ROUND_END, {
+        roundId: result.roundId,
+        activeRound: result.activeRound,
+        activeQuestion: result.activeQuestion,
+      });
     return result;
   }
 
@@ -61,6 +95,9 @@ export class SessionsController {
     @Param('questionId') questionId: string,
   ) {
     const result = await this.quizService.startQuestion(slug, questionId);
+    if (result.roundStarted) {
+      this.gateway.emitRoundStart(slug, result.round);
+    }
     this.gateway.emitQuestionStart(
       slug,
       result.question,
@@ -73,9 +110,7 @@ export class SessionsController {
   @Post(':slug/questions/end')
   async endQuestion(@Param('slug') slug: string) {
     const result = await this.quizService.endQuestion(slug);
-    this.gateway.server
-      .to(this.quizService.roomName(slug))
-      .emit(SocketEvents.QUESTION_END, { questionId: result.questionId });
+    this.gateway.emitAfterQuestionEnd(slug, result);
     return result;
   }
 

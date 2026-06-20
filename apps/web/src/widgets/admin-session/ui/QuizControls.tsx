@@ -22,7 +22,7 @@ export function getQuizControlHint(
     return 'Добавьте хотя бы один раунд с вопросами';
   }
   if (sessionStatus === 'ACTIVE' && !currentRound) {
-    return 'Квиз запущен. Запустите раунд, чтобы начать вопросы.';
+    return 'Квиз запущен. Нажмите «Запустить раунд» — вопросы пойдут автоматически.';
   }
   return null;
 }

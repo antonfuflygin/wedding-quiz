@@ -17,7 +17,7 @@ import {
   Question,
   Round,
 } from '@wedding-quiz/shared';
-import { QuizService } from '../modules/quiz/quiz.service';
+import { QuizService, type EndQuestionResult } from '../modules/quiz/quiz.service';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { Player } from '../entities';
@@ -45,13 +45,8 @@ export class QuizGateway
   onModuleInit() {
     this.quizService.bindTimerCallbacks({
       onQuestionEnd: async (slug, questionId) => {
-        await this.quizService.endQuestion(slug);
-        this.server.to(this.quizService.roomName(slug)).emit(SocketEvents.QUESTION_END, {
-          questionId,
-        });
-        this.server
-          .to(this.quizService.roomName(slug))
-          .emit(SocketEvents.TIMER_SYNC, { endsAt: null, remainingSeconds: 0 });
+        const result = await this.quizService.endQuestion(slug);
+        this.emitAfterQuestionEnd(slug, result);
       },
       onTimerSync: (slug, endsAt, remainingSeconds) => {
         this.server.to(this.quizService.roomName(slug)).emit(SocketEvents.TIMER_SYNC, {
@@ -190,6 +185,34 @@ export class QuizGateway
       endsAt,
       remainingSeconds: durationSeconds,
     });
+  }
+
+  emitAfterQuestionEnd(slug: string, result: EndQuestionResult) {
+    const room = this.quizService.roomName(slug);
+    this.server.to(room).emit(SocketEvents.QUESTION_END, {
+      questionId: result.questionId,
+      activeQuestion: result.activeQuestion,
+    });
+
+    if (result.nextQuestionStart) {
+      this.emitQuestionStart(
+        slug,
+        result.nextQuestionStart.question,
+        result.nextQuestionStart.endsAt,
+        result.nextQuestionStart.durationSeconds,
+      );
+      return;
+    }
+
+    this.server.to(room).emit(SocketEvents.TIMER_SYNC, { endsAt: null, remainingSeconds: 0 });
+
+    if (result.roundEnded) {
+      this.server.to(room).emit(SocketEvents.ROUND_END, {
+        roundId: result.roundEnded.roundId,
+        activeRound: result.roundEnded.activeRound,
+        activeQuestion: result.roundEnded.activeQuestion,
+      });
+    }
   }
 
   private emitError(client: Socket, error: unknown) {

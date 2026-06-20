@@ -20,6 +20,8 @@ export function toSessionDto(session: QuizSessionEntity): QuizSession {
     status: session.status as unknown as SessionStatus,
     currentRoundId: session.currentRoundId,
     currentQuestionId: session.currentQuestionId,
+    activeRoundId: session.activeRoundId,
+    activeQuestionId: session.activeQuestionId,
     questionStartedAt: session.questionStartedAt?.toISOString() ?? null,
     questionEndsAt: session.questionEndsAt?.toISOString() ?? null,
     createdAt: session.createdAt.toISOString(),

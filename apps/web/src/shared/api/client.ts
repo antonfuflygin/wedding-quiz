@@ -43,6 +43,12 @@ export const api = {
 
   getSession: (slug: string) => request<SessionDetailResponse>(`/api/sessions/${slug}`),
 
+  setActivePosition: (slug: string, roundId: string, questionId?: string) =>
+    request<{ activeRound: Round; activeQuestion: Question }>(`/api/sessions/${slug}/active`, {
+      method: 'PATCH',
+      body: JSON.stringify({ roundId, questionId }),
+    }),
+
   getRounds: () => request<RoundWithQuestions[]>('/api/rounds'),
 
   addRound: (data: { title: string }) =>
@@ -78,27 +84,55 @@ export const api = {
     request<{ ok: true }>(`/api/questions/${id}`, { method: 'DELETE' }),
 
   startQuiz: (slug: string) =>
-    request(`/api/sessions/${slug}/start`, { method: 'POST' }),
+    request<
+      SessionDetailResponse & {
+        round: Round | null;
+        question: Question | null;
+        endsAt: string | null;
+        durationSeconds: number | null;
+        autoAdvance: boolean;
+      }
+    >(`/api/sessions/${slug}/start`, { method: 'POST' }),
 
   endQuiz: (slug: string) =>
     request(`/api/sessions/${slug}/end`, { method: 'POST' }),
 
   startRound: (slug: string, roundId: string) =>
-    request<{ round: Round }>(`/api/sessions/${slug}/rounds/${roundId}/start`, {
-      method: 'POST',
-    }),
+    request<{
+      round: Round;
+      question: Question;
+      endsAt: string;
+      durationSeconds: number;
+      autoAdvance: boolean;
+    }>(`/api/sessions/${slug}/rounds/${roundId}/start`, { method: 'POST' }),
 
   endRound: (slug: string) =>
-    request<{ roundId: string }>(`/api/sessions/${slug}/rounds/end`, { method: 'POST' }),
+    request<{
+      roundId: string;
+      activeRound: Round | null;
+      activeQuestion: Question | null;
+    }>(`/api/sessions/${slug}/rounds/end`, { method: 'POST' }),
 
   startQuestion: (slug: string, questionId: string) =>
-    request<{ question: Question; endsAt: string; durationSeconds: number }>(
-      `/api/sessions/${slug}/questions/${questionId}/start`,
-      { method: 'POST' },
-    ),
+    request<{
+      round: Round;
+      question: Question;
+      endsAt: string;
+      durationSeconds: number;
+      roundStarted: boolean;
+    }>(`/api/sessions/${slug}/questions/${questionId}/start`, { method: 'POST' }),
 
   endQuestion: (slug: string) =>
-    request(`/api/sessions/${slug}/questions/end`, { method: 'POST' }),
+    request<{
+      questionId: string;
+      activeQuestion: Question | null;
+      nextQuestionStart?: { question: Question; endsAt: string; durationSeconds: number };
+      roundEnded?: {
+        roundId: string;
+        activeRound: Round | null;
+        activeQuestion: Question | null;
+      };
+    }>(`/api/sessions/${slug}/questions/end`, { method: 'POST' }),
 
   getPlayers: (slug: string) =>
     request<import('@wedding-quiz/shared').Player[]>(`/api/sessions/${slug}/players`),

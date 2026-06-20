@@ -31,6 +31,12 @@ export class QuizSession {
   @Column({ name: 'current_question_id', type: 'uuid', nullable: true })
   currentQuestionId!: string | null;
 
+  @Column({ name: 'active_round_id', type: 'uuid', nullable: true })
+  activeRoundId!: string | null;
+
+  @Column({ name: 'active_question_id', type: 'uuid', nullable: true })
+  activeQuestionId!: string | null;
+
   @Column({ name: 'question_started_at', type: 'timestamptz', nullable: true })
   questionStartedAt!: Date | null;
 

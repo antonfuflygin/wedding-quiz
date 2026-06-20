@@ -84,6 +84,7 @@ export interface QuestionStartPayload {
 
 export interface QuestionEndPayload {
   questionId: string;
+  activeQuestion?: Question | null;
 }
 
 export interface AnswerReceivedPayload {
@@ -101,6 +102,8 @@ export interface RoundStartPayload {
 
 export interface RoundEndPayload {
   roundId: string;
+  activeRound?: Round | null;
+  activeQuestion?: Question | null;
 }
 
 export interface QuizEndedPayload {
@@ -131,6 +134,8 @@ export interface CreateSessionResponse {
 export interface SessionDetailResponse extends QuizSession {
   currentRound: Round | null;
   currentQuestion: Question | null;
+  activeRound: Round | null;
+  activeQuestion: Question | null;
   roundsCount: number;
   questionsCount: number;
   playersCount: number;

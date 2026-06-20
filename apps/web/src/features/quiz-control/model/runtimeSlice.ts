@@ -18,6 +18,9 @@ export const createRuntimeSlice =
     sessionStatus: 'WAITING',
     currentRound: null,
     currentQuestion: null,
+    activeRound: null,
+    activeQuestion: null,
+    roundAutoPlay: false,
     remainingSeconds: 0,
     summary: null,
 
@@ -54,6 +57,8 @@ export const createRuntimeSlice =
         players: pls,
         currentRound: status === 'ACTIVE' ? session.currentRound : null,
         currentQuestion: status === 'ACTIVE' ? session.currentQuestion : null,
+        activeRound: session.activeRound,
+        activeQuestion: session.activeQuestion,
         remainingSeconds,
         summary,
       });
@@ -72,29 +77,38 @@ export const createRuntimeSlice =
 
     roundStarted: (round) => {
       get().clearAnswers();
-      set({ currentRound: round, currentQuestion: null });
+      set({ currentRound: round, activeRound: round, currentQuestion: null });
     },
 
-    roundEnded: () => {
+    roundEnded: (payload) => {
       get().clearAnswers();
-      set({ currentRound: null, currentQuestion: null, remainingSeconds: 0 });
+      set({
+        currentRound: null,
+        currentQuestion: null,
+        remainingSeconds: 0,
+        roundAutoPlay: false,
+        activeRound: payload?.activeRound ?? get().activeRound,
+        activeQuestion: payload?.activeQuestion ?? get().activeQuestion,
+      });
     },
 
     questionStarted: (question) => {
       get().clearAnswers();
-      set({ currentQuestion: question });
+      set({ currentQuestion: question, activeQuestion: question });
     },
 
-    questionEnded: () => set({ currentQuestion: null, remainingSeconds: 0 }),
+    questionEnded: (payload) => {
+      set({
+        currentQuestion: null,
+        remainingSeconds: 0,
+        activeQuestion: payload?.activeQuestion ?? get().activeQuestion,
+      });
+    },
 
     timerSync: (remainingSeconds) => set({ remainingSeconds }),
 
     quizStarted: () => {
-      set({
-        sessionStatus: 'ACTIVE',
-        currentRound: null,
-        currentQuestion: null,
-      });
+      set({ sessionStatus: 'ACTIVE', summary: null });
     },
 
     quizEnded: (summary: QuizSummary) => {
@@ -105,19 +119,23 @@ export const createRuntimeSlice =
         currentRound: null,
         currentQuestion: null,
         remainingSeconds: 0,
+        roundAutoPlay: false,
       });
     },
 
     handleStartQuiz: async () => {
       try {
-        await api.startQuiz(slug);
+        const result = await api.startQuiz(slug);
         get().clearAnswers();
         set({
           sessionStatus: 'ACTIVE',
           summary: null,
-          currentRound: null,
-          currentQuestion: null,
-          remainingSeconds: 0,
+          currentRound: result.round ?? null,
+          currentQuestion: result.question ?? null,
+          activeRound: result.round ?? null,
+          activeQuestion: result.question ?? null,
+          remainingSeconds: result.durationSeconds ?? 0,
+          roundAutoPlay: result.autoAdvance,
         });
       } catch (err) {
         alert(getErrorMessage(err));
@@ -128,13 +146,19 @@ export const createRuntimeSlice =
       try {
         await api.endQuiz(slug);
         get().clearAnswers();
-        const summaryData = await api.getQuizSummary(slug);
+        const [summaryData, session] = await Promise.all([
+          api.getQuizSummary(slug),
+          api.getSession(slug),
+        ]);
         set({
           sessionStatus: 'WAITING',
           currentRound: null,
           currentQuestion: null,
           remainingSeconds: 0,
+          roundAutoPlay: false,
           summary: summaryData.answers.length > 0 ? summaryData : null,
+          activeRound: session.activeRound,
+          activeQuestion: session.activeQuestion,
         });
       } catch (err) {
         alert(getErrorMessage(err));
@@ -145,7 +169,14 @@ export const createRuntimeSlice =
       try {
         const result = await api.startRound(slug, roundId);
         get().clearAnswers();
-        set({ currentRound: result.round, currentQuestion: null });
+        set({
+          currentRound: result.round,
+          currentQuestion: result.question,
+          activeRound: result.round,
+          activeQuestion: result.question,
+          remainingSeconds: result.durationSeconds,
+          roundAutoPlay: true,
+        });
       } catch (err) {
         alert(getErrorMessage(err));
       }
@@ -153,9 +184,16 @@ export const createRuntimeSlice =
 
     handleEndRound: async () => {
       try {
-        await api.endRound(slug);
+        const result = await api.endRound(slug);
         get().clearAnswers();
-        set({ currentRound: null, currentQuestion: null, remainingSeconds: 0 });
+        set({
+          currentRound: null,
+          currentQuestion: null,
+          remainingSeconds: 0,
+          roundAutoPlay: false,
+          activeRound: result.activeRound ?? null,
+          activeQuestion: result.activeQuestion ?? null,
+        });
       } catch (err) {
         alert(getErrorMessage(err));
       }
@@ -165,7 +203,14 @@ export const createRuntimeSlice =
       try {
         const result = await api.startQuestion(slug, questionId);
         get().clearAnswers();
-        set({ currentQuestion: result.question });
+        set({
+          currentRound: result.round,
+          currentQuestion: result.question,
+          activeRound: result.round,
+          activeQuestion: result.question,
+          remainingSeconds: result.durationSeconds,
+          roundAutoPlay: false,
+        });
       } catch (err) {
         alert(getErrorMessage(err));
       }
@@ -173,8 +218,45 @@ export const createRuntimeSlice =
 
     handleEndQuestion: async () => {
       try {
-        await api.endQuestion(slug);
-        set({ currentQuestion: null, remainingSeconds: 0 });
+        const result = await api.endQuestion(slug);
+        if (result.nextQuestionStart) {
+          get().clearAnswers();
+          set({
+            currentQuestion: result.nextQuestionStart.question,
+            activeQuestion: result.nextQuestionStart.question,
+            remainingSeconds: result.nextQuestionStart.durationSeconds,
+          });
+          return;
+        }
+        if (result.roundEnded) {
+          get().clearAnswers();
+          set({
+            currentRound: null,
+            currentQuestion: null,
+            remainingSeconds: 0,
+            roundAutoPlay: false,
+            activeRound: result.roundEnded.activeRound ?? null,
+            activeQuestion: result.roundEnded.activeQuestion ?? null,
+          });
+          return;
+        }
+        set({
+          currentQuestion: null,
+          remainingSeconds: 0,
+          activeQuestion: result.activeQuestion ?? null,
+        });
+      } catch (err) {
+        alert(getErrorMessage(err));
+      }
+    },
+
+    handleSetActivePosition: async (roundId, questionId) => {
+      try {
+        const result = await api.setActivePosition(slug, roundId, questionId);
+        set({
+          activeRound: result.activeRound,
+          activeQuestion: result.activeQuestion,
+        });
       } catch (err) {
         alert(getErrorMessage(err));
       }

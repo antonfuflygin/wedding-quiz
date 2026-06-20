@@ -6,8 +6,10 @@ import {
   type AnswerReceivedPayload,
   type Player,
   type Question,
+  type QuestionEndPayload,
   type QuizEndedPayload,
   type Round,
+  type RoundEndPayload,
 } from '@wedding-quiz/shared';
 import { getAdminToken } from '@/shared/lib/auth';
 import { createSocket } from '@/shared/lib/socket';
@@ -52,16 +54,19 @@ export function useAdminSessionEffects() {
       store.getState().roundStarted(data.round);
     });
 
-    socket.on(SocketEvents.ROUND_END, () => {
-      store.getState().roundEnded();
+    socket.on(SocketEvents.ROUND_END, (data: RoundEndPayload) => {
+      store.getState().roundEnded({
+        activeRound: data.activeRound,
+        activeQuestion: data.activeQuestion,
+      });
     });
 
     socket.on(SocketEvents.QUESTION_START, (data: { question: Question }) => {
       store.getState().questionStarted(data.question);
     });
 
-    socket.on(SocketEvents.QUESTION_END, () => {
-      store.getState().questionEnded();
+    socket.on(SocketEvents.QUESTION_END, (data: QuestionEndPayload) => {
+      store.getState().questionEnded({ activeQuestion: data.activeQuestion });
     });
 
     socket.on(SocketEvents.TIMER_SYNC, (data: { remainingSeconds: number }) => {

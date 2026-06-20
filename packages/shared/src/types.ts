@@ -16,6 +16,8 @@ export interface QuizSession {
   status: SessionStatus;
   currentRoundId: string | null;
   currentQuestionId: string | null;
+  activeRoundId: string | null;
+  activeQuestionId: string | null;
   questionStartedAt: string | null;
   questionEndsAt: string | null;
   createdAt: string;
