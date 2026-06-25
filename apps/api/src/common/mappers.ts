@@ -2,14 +2,16 @@ import type {
   Answer,
   Player,
   Question,
+  QuestionOption,
   QuizSession,
   Round,
   RoundWithQuestions,
 } from '@wedding-quiz/shared';
-import { SessionStatus } from '@wedding-quiz/shared';
+import { QuestionType, SessionStatus } from '@wedding-quiz/shared';
 import type { Answer as AnswerEntity } from '../entities/answer.entity';
 import type { Player as PlayerEntity } from '../entities/player.entity';
 import type { Question as QuestionEntity } from '../entities/question.entity';
+import type { QuestionOption as QuestionOptionEntity } from '../entities/question-option.entity';
 import type { QuizSession as QuizSessionEntity } from '../entities/quiz-session.entity';
 import type { Round as RoundEntity } from '../entities/round.entity';
 
@@ -51,15 +53,44 @@ export function toRoundWithQuestionsDto(
   };
 }
 
+export function toQuestionOptionDto(option: QuestionOptionEntity): QuestionOption {
+  return {
+    id: option.id,
+    questionId: option.questionId,
+    text: option.text,
+    order: option.order,
+  };
+}
+
 export function toQuestionDto(question: QuestionEntity): Question {
+  const options = (question.options ?? [])
+    .slice()
+    .sort((a, b) => a.order - b.order)
+    .map(toQuestionOptionDto);
+
   return {
     id: question.id,
     roundId: question.roundId,
     text: question.text,
+    type: question.type as unknown as QuestionType,
+    imageUrl: question.imageUrl ?? null,
+    hideTextFromPlayers: question.hideTextFromPlayers ?? false,
     order: question.order,
     durationSeconds: question.durationSeconds,
+    options,
     createdAt: question.createdAt.toISOString(),
   };
+}
+
+export function toPlayerQuestionDto(question: QuestionEntity): Question {
+  return sanitizeQuestionForPlayer(toQuestionDto(question));
+}
+
+export function sanitizeQuestionForPlayer(question: Question): Question {
+  if (question.hideTextFromPlayers) {
+    return { ...question, text: '' };
+  }
+  return question;
 }
 
 export function toPlayerDto(player: PlayerEntity): Player {
@@ -81,5 +112,6 @@ export function toAnswerDto(answer: AnswerEntity): Answer {
     answerText: answer.answerText,
     submittedAt: answer.submittedAt.toISOString(),
     isLate: answer.isLate,
+    score: answer.score ?? null,
   };
 }

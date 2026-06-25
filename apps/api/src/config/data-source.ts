@@ -7,6 +7,7 @@ import {
   Answer,
   Player,
   Question,
+  QuestionOption,
   QuizSession,
   Round,
 } from '../entities';
@@ -20,7 +21,7 @@ export default new DataSource({
   username: process.env.DATABASE_USER || 'postgres',
   password: process.env.DATABASE_PASSWORD || 'postgres',
   database: process.env.DATABASE_NAME || 'wedding_quiz',
-  entities: [Admin, QuizSession, Player, Question, Answer, Round],
+  entities: [Admin, QuizSession, Player, Question, QuestionOption, Answer, Round],
   migrations: [join(__dirname, '../migrations/*.{ts,js}')],
   synchronize: false,
 });

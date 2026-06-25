@@ -3,6 +3,7 @@ import type {
   CreateSessionResponse,
   Question,
   Round,
+  RoundSummary,
   RoundWithQuestions,
   SessionDetailResponse,
 } from '@wedding-quiz/shared';
@@ -68,13 +69,31 @@ export const api = {
 
   getQuestions: () => request<Question[]>('/api/questions'),
 
-  addQuestion: (data: { roundId: string; text: string; durationSeconds?: number }) =>
+  addQuestion: (data: {
+    roundId: string;
+    text: string;
+    durationSeconds?: number;
+    type?: import('@wedding-quiz/shared').QuestionType;
+    imageUrl?: string | null;
+    hideTextFromPlayers?: boolean;
+    options?: { text: string }[];
+  }) =>
     request<Question>('/api/questions', {
       method: 'POST',
       body: JSON.stringify(data),
     }),
 
-  updateQuestion: (id: string, data: { text?: string; durationSeconds?: number }) =>
+  updateQuestion: (
+    id: string,
+    data: {
+      text?: string;
+      durationSeconds?: number;
+      type?: import('@wedding-quiz/shared').QuestionType;
+      imageUrl?: string | null;
+      hideTextFromPlayers?: boolean;
+      options?: { text: string }[];
+    },
+  ) =>
     request<Question>(`/api/questions/${id}`, {
       method: 'PATCH',
       body: JSON.stringify(data),
@@ -147,10 +166,35 @@ export const api = {
       `/api/sessions/${slug}/summary`,
     ),
 
+  getRoundSummary: (slug: string, roundId: string) =>
+    request<RoundSummary>(`/api/sessions/${slug}/rounds/${roundId}/summary`),
+
+  setAnswerScore: (slug: string, answerId: string, score: number | null) =>
+    request<Answer>(`/api/sessions/${slug}/answers/${answerId}/score`, {
+      method: 'PATCH',
+      body: JSON.stringify({ score }),
+    }),
+
   cleanupPastSessions: (slug: string) =>
     request<{ deletedSessions: number }>(`/api/sessions/${slug}/cleanup`, {
       method: 'POST',
     }),
+
+  uploadImage: async (file: File): Promise<{ url: string }> => {
+    const token = getAdminToken();
+    const formData = new FormData();
+    formData.append('file', file);
+    const res = await fetch(`${API_URL}/api/uploads`, {
+      method: 'POST',
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+      body: formData,
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({ message: res.statusText }));
+      throw new Error(err.message || 'Upload failed');
+    }
+    return res.json();
+  },
 };
 
 export function getSocketUrl() {

@@ -18,6 +18,7 @@ import {
   Round,
 } from '@wedding-quiz/shared';
 import { QuizService, type EndQuestionResult } from '../modules/quiz/quiz.service';
+import { toPlayerQuestionDto, sanitizeQuestionForPlayer } from '../common/mappers';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { Player } from '../entities';
@@ -167,7 +168,17 @@ export class QuizGateway
     const summary = await this.quizService.getQuizSummary(slug);
     this.server
       .to(this.quizService.roomName(slug))
-      .emit(SocketEvents.QUIZ_ENDED, { slug, summary });
+      .emit(SocketEvents.QUIZ_ENDED, {
+        slug,
+        summary: {
+          ...summary,
+          rounds: summary.rounds.map((round) => ({
+            ...round,
+            questions: round.questions.map(sanitizeQuestionForPlayer),
+          })),
+          questions: summary.questions.map(sanitizeQuestionForPlayer),
+        },
+      });
   }
 
   emitQuestionStart(
@@ -176,8 +187,9 @@ export class QuizGateway
     endsAt: string,
     durationSeconds: number,
   ) {
+    const playerQuestion = sanitizeQuestionForPlayer(question);
     this.server.to(this.quizService.roomName(slug)).emit(SocketEvents.QUESTION_START, {
-      question,
+      question: playerQuestion,
       endsAt,
       durationSeconds,
     });
@@ -191,7 +203,9 @@ export class QuizGateway
     const room = this.quizService.roomName(slug);
     this.server.to(room).emit(SocketEvents.QUESTION_END, {
       questionId: result.questionId,
-      activeQuestion: result.activeQuestion,
+      activeQuestion: result.activeQuestion
+        ? sanitizeQuestionForPlayer(result.activeQuestion)
+        : null,
     });
 
     if (result.nextQuestionStart) {

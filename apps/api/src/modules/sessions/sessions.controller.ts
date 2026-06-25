@@ -4,6 +4,8 @@ import { QuizService } from '../quiz/quiz.service';
 import { QuizGateway } from '../../gateway/quiz.gateway';
 import { AdminAuthGuard } from '../admin/admin-auth.guard';
 import { SetActivePositionDto } from './dto/set-active-position.dto';
+import { UpdateAnswerScoreDto } from '../answers/dto/update-answer-score.dto';
+import { sanitizeQuestionForPlayer } from '../../common/mappers';
 
 @Controller('api/sessions')
 @UseGuards(AdminAuthGuard)
@@ -84,7 +86,9 @@ export class SessionsController {
       .emit(SocketEvents.ROUND_END, {
         roundId: result.roundId,
         activeRound: result.activeRound,
-        activeQuestion: result.activeQuestion,
+        activeQuestion: result.activeQuestion
+          ? sanitizeQuestionForPlayer(result.activeQuestion)
+          : null,
       });
     return result;
   }
@@ -130,6 +134,23 @@ export class SessionsController {
   @Get(':slug/summary')
   getSummary(@Param('slug') slug: string) {
     return this.quizService.getQuizSummary(slug);
+  }
+
+  @Get(':slug/rounds/:roundId/summary')
+  getRoundSummary(
+    @Param('slug') slug: string,
+    @Param('roundId') roundId: string,
+  ) {
+    return this.quizService.getRoundSummary(slug, roundId);
+  }
+
+  @Patch(':slug/answers/:answerId/score')
+  setAnswerScore(
+    @Param('slug') slug: string,
+    @Param('answerId') answerId: string,
+    @Body() dto: UpdateAnswerScoreDto,
+  ) {
+    return this.quizService.setAnswerScore(slug, answerId, dto.score ?? null);
   }
 
   @Post(':slug/cleanup')

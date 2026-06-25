@@ -1,11 +1,13 @@
 'use client';
 
 import type { RoundWithQuestions } from '@wedding-quiz/shared';
+import { QuestionFormFields } from '@/features/manage-rounds/ui/QuestionFormFields';
 import { useShallow } from 'zustand/react/shallow';
 import { useAdminSessionStore } from '../model/useAdminSessionStore';
 import { IconActionButtons } from './IconActionButtons';
 import { PlaybackButton } from './PlaybackButton';
 import { QuestionItem } from './QuestionItem';
+import { RoundAnswersTable } from './RoundAnswersTable';
 
 interface RoundCardProps {
   round: RoundWithQuestions;
@@ -37,6 +39,10 @@ export function RoundCard({ round }: RoundCardProps) {
     cancelEditQuestion,
     addQuestion,
     cancelAddQuestion,
+    setQuestionType,
+    setQuestionOption,
+    addQuestionOption,
+    removeQuestionOption,
   } = useAdminSessionStore(
     useShallow((s) => ({
       sessionStatus: s.sessionStatus,
@@ -63,6 +69,10 @@ export function RoundCard({ round }: RoundCardProps) {
       cancelEditQuestion: s.cancelEditQuestion,
       addQuestion: s.addQuestion,
       cancelAddQuestion: s.cancelAddQuestion,
+      setQuestionType: s.setQuestionType,
+      setQuestionOption: s.setQuestionOption,
+      addQuestionOption: s.addQuestionOption,
+      removeQuestionOption: s.removeQuestionOption,
     })),
   );
 
@@ -180,8 +190,18 @@ export function RoundCard({ round }: RoundCardProps) {
                 isEditing={editor.editingQuestionId === q.id}
                 editText={editor.editText}
                 editDuration={editor.editDuration}
+                editQuestionType={editor.editQuestionType}
+                editQuestionOptions={editor.editQuestionOptions}
+                editImageUrl={editor.editQuestionImageUrl}
+                editHideTextFromPlayers={editor.editHideTextFromPlayers}
                 onEditTextChange={(value) => setEditorField('editText', value)}
                 onEditDurationChange={(value) => setEditorField('editDuration', value)}
+                onEditQuestionTypeChange={(type) => setQuestionType(type, 'edit')}
+                onEditOptionChange={(index, value) => setQuestionOption(index, value, 'edit')}
+                onEditImageChange={(value) => setEditorField('editQuestionImageUrl', value)}
+                onEditHideTextChange={(value) => setEditorField('editHideTextFromPlayers', value)}
+                onAddEditOption={() => addQuestionOption('edit')}
+                onRemoveEditOption={(index) => removeQuestionOption(index, 'edit')}
                 onSelectActive={() => handleSetActivePosition(round.id, q.id)}
                 onStart={() => handleStartQuestion(q.id)}
                 onPause={handleEndQuestion}
@@ -200,24 +220,22 @@ export function RoundCard({ round }: RoundCardProps) {
           >
             {editor.addQuestionRoundId === round.id ? (
               <form onSubmit={(e) => addQuestion(e, round.id)} className="flex flex-col gap-2">
-                <input
-                  value={editor.questionText}
-                  onChange={(e) => setEditorField('questionText', e.target.value)}
-                  placeholder="Текст вопроса"
-                  className="w-full border rounded-lg px-4 py-3"
+                <QuestionFormFields
+                  text={editor.questionText}
+                  duration={editor.duration}
+                  type={editor.questionType}
+                  options={editor.questionOptions}
+                  imageUrl={editor.questionImageUrl}
+                  hideTextFromPlayers={editor.hideTextFromPlayers}
+                  onTextChange={(value) => setEditorField('questionText', value)}
+                  onDurationChange={(value) => setEditorField('duration', value)}
+                  onTypeChange={(type) => setQuestionType(type, 'add')}
+                  onOptionChange={(index, value) => setQuestionOption(index, value, 'add')}
+                  onImageChange={(value) => setEditorField('questionImageUrl', value)}
+                  onHideTextChange={(value) => setEditorField('hideTextFromPlayers', value)}
+                  onAddOption={() => addQuestionOption('add')}
+                  onRemoveOption={(index) => removeQuestionOption(index, 'add')}
                 />
-                <div className="flex flex-col gap-2">
-                  <label className="text-xs text-stone-500">Длительность (сек):</label>
-                  <input
-                    type="number"
-                    min={5}
-                    max={300}
-                    value={editor.duration}
-                    onChange={(e) => setEditorField('duration', Number(e.target.value))}
-                    className="w-full border rounded-lg px-4 py-3"
-                    title="Секунды"
-                  />
-                </div>
                 <div className="flex flex-col gap-2">
                   <button
                     type="submit"
@@ -246,6 +264,8 @@ export function RoundCard({ round }: RoundCardProps) {
           </div>
         )}
       </div>
+
+      <RoundAnswersTable round={round} />
     </div>
   );
 }

@@ -26,15 +26,13 @@ export class QuestionsController {
   }
 
   @Post()
-  async create(@Body() dto: CreateQuestionDto) {
-    const question = await this.questionsService.create(dto);
-    return toQuestionDto(question);
+  create(@Body() dto: CreateQuestionDto) {
+    return this.questionsService.create(dto);
   }
 
   @Patch(':id')
-  async update(@Param('id') id: string, @Body() dto: UpdateQuestionDto) {
-    const question = await this.questionsService.update(id, dto);
-    return toQuestionDto(question);
+  update(@Param('id') id: string, @Body() dto: UpdateQuestionDto) {
+    return this.questionsService.update(id, dto);
   }
 
   @Delete(':id')

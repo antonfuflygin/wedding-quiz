@@ -1,7 +1,8 @@
 'use client';
 
 import { JoinForm } from '@/features/join-quiz';
-import { AnswerForm } from '@/features/submit-answer';
+import { AnswerForm, ChoiceAnswerForm } from '@/features/submit-answer';
+import { QuestionType } from '@wedding-quiz/shared';
 import { useQuizPlayer } from '../model/useQuizPlayer';
 import { FinishedScreen } from './FinishedScreen';
 import { QuestionHeader } from './QuestionHeader';
@@ -44,15 +45,28 @@ export function QuizPlayerWidget({ slug }: QuizPlayerWidgetProps) {
 
       <div className="flex-1 flex flex-col justify-center p-6 max-w-md mx-auto w-full">
         {player.screen === 'waiting' && (
-          <WaitingScreen message={player.getWaitingMessage()} username={player.username} />
+          <WaitingScreen
+            message={player.getWaitingMessage()}
+            username={player.username}
+            showWelcome={player.showWelcome}
+          />
         )}
 
         {player.screen === 'active' && player.currentQuestion && (
-          <AnswerForm
-            answerText={player.answerText}
-            onAnswerTextChange={player.setAnswerText}
-            onSubmit={player.handleSubmit}
-          />
+          player.currentQuestion.type === QuestionType.CHOICE ? (
+            <ChoiceAnswerForm
+              options={player.currentQuestion.options}
+              selectedOptionId={player.selectedOptionId}
+              onSelectOption={player.handleSelectOption}
+              onSubmit={player.handleSubmit}
+            />
+          ) : (
+            <AnswerForm
+              answerText={player.answerText}
+              onAnswerTextChange={player.setAnswerText}
+              onSubmit={player.handleSubmit}
+            />
+          )
         )}
 
         {player.screen === 'submitted' && <SubmittedScreen answerText={player.answerText} />}

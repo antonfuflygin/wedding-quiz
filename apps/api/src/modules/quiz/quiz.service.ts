@@ -14,6 +14,7 @@ import { AnswersService } from '../answers/answers.service';
 import {
   toAnswerDto,
   toPlayerDto,
+  toPlayerQuestionDto,
   toQuestionDto,
   toRoundDto,
   toSessionDto,
@@ -435,6 +436,32 @@ export class QuizService {
     return answers.map(toAnswerDto);
   }
 
+  async getRoundSummary(slug: string, roundId: string) {
+    const session = await this.getSessionOrThrow(slug);
+    const round = await this.roundsService.findByIdOrThrow(roundId);
+    const questions = await this.roundsService.findQuestionsByRound(roundId);
+    const questionById = new Map(questions.map((q) => [q.id, q]));
+    const answers = await this.answersService.findBySessionAndQuestions(
+      session.id,
+      questions.map((q) => q.id),
+    );
+
+    return {
+      round: toRoundDto(round),
+      rows: answers.map((answer) => ({
+        answer: toAnswerDto(answer),
+        player: toPlayerDto(answer.player),
+        questionText: questionById.get(answer.questionId)?.text ?? '',
+      })),
+    };
+  }
+
+  async setAnswerScore(slug: string, answerId: string, score: number | null) {
+    const session = await this.getSessionOrThrow(slug);
+    const answer = await this.answersService.updateScore(answerId, session.id, score);
+    return toAnswerDto(answer);
+  }
+
   async joinPlayer(slug: string, username: string, playerId?: string, socketId?: string) {
     const session = await this.getSessionOrThrow(slug);
 
@@ -520,7 +547,7 @@ export class QuizService {
     let currentQuestion = null;
     if (session.currentQuestionId) {
       const q = await this.questionsService.findById(session.currentQuestionId);
-      currentQuestion = q ? toQuestionDto(q) : null;
+      currentQuestion = q ? toPlayerQuestionDto(q) : null;
     }
 
     let hasAnswered = false;
@@ -554,7 +581,7 @@ export class QuizService {
     return {
       players: players.map(toPlayerDto),
       rounds,
-      questions: questions.map(toQuestionDto),
+      questions: questions.map(toPlayerQuestionDto),
       answers: answers.map(toAnswerDto),
     };
   }

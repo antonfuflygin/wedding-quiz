@@ -4,6 +4,11 @@ export enum SessionStatus {
   FINISHED = 'FINISHED',
 }
 
+export enum QuestionType {
+  TEXT = 'TEXT',
+  CHOICE = 'CHOICE',
+}
+
 export interface Admin {
   id: string;
   username: string;
@@ -39,12 +44,23 @@ export interface Round {
   createdAt: string;
 }
 
+export interface QuestionOption {
+  id: string;
+  questionId: string;
+  text: string;
+  order: number;
+}
+
 export interface Question {
   id: string;
   roundId: string;
   text: string;
+  type: QuestionType;
+  imageUrl: string | null;
+  hideTextFromPlayers: boolean;
   order: number;
   durationSeconds: number;
+  options: QuestionOption[];
   createdAt: string;
 }
 
@@ -60,6 +76,18 @@ export interface Answer {
   answerText: string;
   submittedAt: string;
   isLate: boolean;
+  score: number | null;
+}
+
+export interface RoundSummaryRow {
+  answer: Answer;
+  player: Player;
+  questionText: string;
+}
+
+export interface RoundSummary {
+  round: Round;
+  rows: RoundSummaryRow[];
 }
 
 export interface SessionSummary {

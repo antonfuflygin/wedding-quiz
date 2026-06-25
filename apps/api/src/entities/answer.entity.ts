@@ -35,6 +35,9 @@ export class Answer {
   @Column({ name: 'is_late', default: false })
   isLate!: boolean;
 
+  @Column({ type: 'int', nullable: true })
+  score!: number | null;
+
   @ManyToOne(() => QuizSession, (session) => session.answers, {
     onDelete: 'CASCADE',
   })

@@ -1,8 +1,15 @@
 import type { StateCreator } from 'zustand';
 import type { Question, Round } from '@wedding-quiz/shared';
+import { QuestionType } from '@wedding-quiz/shared';
 import type { RuntimeState } from '@/features/quiz-control/model/types';
 import { api } from '@/shared/api';
 import { getErrorMessage } from '@/shared/lib/error';
+import {
+  buildQuestionOptionsPayload,
+  choiceOptionsFromQuestion,
+  defaultChoiceOptionTexts,
+  validateChoiceOptions,
+} from '../lib/questionForm';
 import { defaultEditorState, type RoundsSlice } from './editorTypes';
 
 type RoundsStore = RoundsSlice & Pick<RuntimeState, 'currentRound' | 'currentQuestion'>;
@@ -16,6 +23,58 @@ export const createRoundsSlice: StateCreator<RoundsStore, [], [], RoundsSlice> =
     set((state) => ({
       editor: { ...state.editor, [key]: value },
     })),
+
+  setQuestionType: (type, mode) =>
+    set((state) => {
+      if (mode === 'add') {
+        return {
+          editor: {
+            ...state.editor,
+            questionType: type,
+            questionOptions:
+              type === QuestionType.CHOICE ? defaultChoiceOptionTexts() : state.editor.questionOptions,
+          },
+        };
+      }
+      return {
+        editor: {
+          ...state.editor,
+          editQuestionType: type,
+          editQuestionOptions:
+            type === QuestionType.CHOICE
+              ? choiceOptionsFromQuestion(
+                  state.editor.editQuestionOptions.map((text) => ({ text })),
+                )
+              : state.editor.editQuestionOptions,
+        },
+      };
+    }),
+
+  setQuestionOption: (index, value, mode) =>
+    set((state) => {
+      const key = mode === 'add' ? 'questionOptions' : 'editQuestionOptions';
+      const options = [...state.editor[key]];
+      options[index] = value;
+      return { editor: { ...state.editor, [key]: options } };
+    }),
+
+  addQuestionOption: (mode) =>
+    set((state) => {
+      const key = mode === 'add' ? 'questionOptions' : 'editQuestionOptions';
+      return { editor: { ...state.editor, [key]: [...state.editor[key], ''] } };
+    }),
+
+  removeQuestionOption: (index, mode) =>
+    set((state) => {
+      const key = mode === 'add' ? 'questionOptions' : 'editQuestionOptions';
+      if (state.editor[key].length <= 2) return state;
+      return {
+        editor: {
+          ...state.editor,
+          [key]: state.editor[key].filter((_, i) => i !== index),
+        },
+      };
+    }),
 
   addRound: async (e) => {
     e.preventDefault();
@@ -39,12 +98,21 @@ export const createRoundsSlice: StateCreator<RoundsStore, [], [], RoundsSlice> =
     e.preventDefault();
     const { editor } = get();
     if (!editor.questionText.trim()) return;
+    const validationError = validateChoiceOptions(editor.questionType, editor.questionOptions);
+    if (validationError) {
+      alert(validationError);
+      return;
+    }
     set({ loading: true });
     try {
       const q = await api.addQuestion({
         roundId,
         text: editor.questionText,
         durationSeconds: editor.duration,
+        type: editor.questionType,
+        imageUrl: editor.questionImageUrl,
+        hideTextFromPlayers: editor.hideTextFromPlayers,
+        options: buildQuestionOptionsPayload(editor.questionType, editor.questionOptions),
       });
       set((state) => ({
         rounds: state.rounds.map((round) =>
@@ -52,7 +120,12 @@ export const createRoundsSlice: StateCreator<RoundsStore, [], [], RoundsSlice> =
             ? { ...round, questions: [...round.questions, q].sort((a, b) => a.order - b.order) }
             : round,
         ),
-        editor: { ...state.editor, questionText: '', addQuestionRoundId: null },
+        editor: {
+          ...defaultEditorState(),
+          roundTitle: state.editor.roundTitle,
+          editingRoundId: state.editor.editingRoundId,
+          editRoundTitle: state.editor.editRoundTitle,
+        },
       }));
     } catch (err) {
       alert(getErrorMessage(err));
@@ -63,7 +136,16 @@ export const createRoundsSlice: StateCreator<RoundsStore, [], [], RoundsSlice> =
 
   cancelAddQuestion: () =>
     set((state) => ({
-      editor: { ...state.editor, addQuestionRoundId: null, questionText: '' },
+      editor: {
+        ...state.editor,
+        addQuestionRoundId: null,
+        questionText: '',
+        questionType: QuestionType.TEXT,
+        questionOptions: defaultChoiceOptionTexts(),
+        questionImageUrl: null,
+        hideTextFromPlayers: false,
+        duration: 30,
+      },
     })),
 
   startEditQuestion: (question) =>
@@ -73,6 +155,13 @@ export const createRoundsSlice: StateCreator<RoundsStore, [], [], RoundsSlice> =
         editingQuestionId: question.id,
         editText: question.text,
         editDuration: question.durationSeconds,
+        editQuestionType: question.type,
+        editQuestionOptions:
+          question.type === QuestionType.CHOICE
+            ? choiceOptionsFromQuestion(question.options)
+            : defaultChoiceOptionTexts(),
+        editQuestionImageUrl: question.imageUrl,
+        editHideTextFromPlayers: question.hideTextFromPlayers,
       },
     })),
 
@@ -83,16 +172,29 @@ export const createRoundsSlice: StateCreator<RoundsStore, [], [], RoundsSlice> =
         editingQuestionId: null,
         editText: '',
         editDuration: 30,
+        editQuestionType: QuestionType.TEXT,
+        editQuestionOptions: defaultChoiceOptionTexts(),
+        editQuestionImageUrl: null,
+        editHideTextFromPlayers: false,
       },
     })),
 
   saveEditQuestion: async (questionId, roundId) => {
     const { editor, currentQuestion } = get();
     if (!editor.editText.trim()) return;
+    const validationError = validateChoiceOptions(editor.editQuestionType, editor.editQuestionOptions);
+    if (validationError) {
+      alert(validationError);
+      return;
+    }
     try {
       const updated = await api.updateQuestion(questionId, {
         text: editor.editText,
         durationSeconds: editor.editDuration,
+        type: editor.editQuestionType,
+        imageUrl: editor.editQuestionImageUrl,
+        hideTextFromPlayers: editor.editHideTextFromPlayers,
+        options: buildQuestionOptionsPayload(editor.editQuestionType, editor.editQuestionOptions),
       });
       set((state) => ({
         rounds: state.rounds.map((round) =>
@@ -111,6 +213,10 @@ export const createRoundsSlice: StateCreator<RoundsStore, [], [], RoundsSlice> =
           editingQuestionId: null,
           editText: '',
           editDuration: 30,
+          editQuestionType: QuestionType.TEXT,
+          editQuestionOptions: defaultChoiceOptionTexts(),
+          editQuestionImageUrl: null,
+          editHideTextFromPlayers: false,
         },
       }));
     } catch (err) {
@@ -132,7 +238,16 @@ export const createRoundsSlice: StateCreator<RoundsStore, [], [], RoundsSlice> =
         ),
         editor:
           editor.editingQuestionId === question.id
-            ? { ...state.editor, editingQuestionId: null, editText: '', editDuration: 30 }
+            ? {
+                ...state.editor,
+                editingQuestionId: null,
+                editText: '',
+                editDuration: 30,
+                editQuestionType: QuestionType.TEXT,
+                editQuestionOptions: defaultChoiceOptionTexts(),
+                editQuestionImageUrl: null,
+                editHideTextFromPlayers: false,
+              }
             : state.editor,
       }));
     } catch (err) {

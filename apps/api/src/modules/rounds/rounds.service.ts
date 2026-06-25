@@ -23,7 +23,10 @@ export class RoundsService {
 
   async findAllWithQuestions() {
     const rounds = await this.roundRepo.find({ order: { order: 'ASC' } });
-    const questions = await this.questionRepo.find({ order: { order: 'ASC' } });
+    const questions = await this.questionRepo.find({
+      relations: ['options'],
+      order: { order: 'ASC' },
+    });
     return rounds.map((round) => toRoundWithQuestionsDto(round, questions));
   }
 
@@ -79,6 +82,7 @@ export class RoundsService {
   async findQuestionsByRound(roundId: string): Promise<Question[]> {
     return this.questionRepo.find({
       where: { roundId },
+      relations: ['options'],
       order: { order: 'ASC' },
     });
   }

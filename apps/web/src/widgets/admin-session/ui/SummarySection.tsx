@@ -1,6 +1,7 @@
 'use client';
 
 import { useAdminSessionStore } from '../model/useAdminSessionStore';
+import { ScoreInput } from './ScoreInput';
 
 export function SummarySection() {
   const summary = useAdminSessionStore((s) => s.summary);
@@ -22,7 +23,14 @@ export function SummarySection() {
           const question = summary.questions.find((q) => q.id === a.questionId);
           return (
             <div key={a.id} className="border border-stone-200 rounded-lg p-3 bg-stone-50">
-              <p className="font-medium text-sm text-stone-900">{player?.username}</p>
+              <div className="flex items-start justify-between gap-3">
+                <p className="font-medium text-sm text-stone-900">{player?.username}</p>
+                <ScoreInput
+                  key={`${a.id}-${a.score ?? 'null'}`}
+                  answerId={a.id}
+                  initialScore={a.score}
+                />
+              </div>
               <p className="text-xs text-stone-500 mt-1 break-words">{question?.text}</p>
               <p className="text-sm text-stone-700 mt-2 break-words">{a.answerText}</p>
             </div>
@@ -35,7 +43,8 @@ export function SummarySection() {
             <tr className="border-b text-left text-gray-500">
               <th className="pb-2 pr-4">Игрок</th>
               <th className="pb-2 pr-4">Вопрос</th>
-              <th className="pb-2">Ответ</th>
+              <th className="pb-2 pr-4">Ответ</th>
+              <th className="pb-2 w-24">Баллы</th>
             </tr>
           </thead>
           <tbody>
@@ -46,7 +55,14 @@ export function SummarySection() {
                 <tr key={a.id} className="border-b last:border-0">
                   <td className="py-2 pr-4">{player?.username}</td>
                   <td className="py-2 pr-4">{question?.text}</td>
-                  <td className="py-2">{a.answerText}</td>
+                  <td className="py-2 pr-4">{a.answerText}</td>
+                  <td className="py-2">
+                    <ScoreInput
+                      key={`${a.id}-${a.score ?? 'null'}`}
+                      answerId={a.id}
+                      initialScore={a.score}
+                    />
+                  </td>
                 </tr>
               );
             })}

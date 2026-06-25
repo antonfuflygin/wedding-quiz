@@ -56,6 +56,7 @@ export function useAdminSessionEffects() {
 
     socket.on(SocketEvents.ROUND_END, (data: RoundEndPayload) => {
       store.getState().roundEnded({
+        roundId: data.roundId,
         activeRound: data.activeRound,
         activeQuestion: data.activeQuestion,
       });
@@ -83,6 +84,11 @@ export function useAdminSessionEffects() {
 
     socket.on(SocketEvents.ANSWER_RECEIVED, (data: AnswerReceivedPayload) => {
       store.getState().addAnswer(data);
+      const { rounds, loadRoundSummary } = store.getState();
+      const round = rounds.find((r) =>
+        r.questions.some((q) => q.id === data.answer.questionId),
+      );
+      if (round) void loadRoundSummary(round.id);
     });
 
     return () => {

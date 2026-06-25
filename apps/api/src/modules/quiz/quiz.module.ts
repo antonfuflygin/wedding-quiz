@@ -5,6 +5,7 @@ import {
   Answer,
   Player,
   Question,
+  QuestionOption,
   QuizSession,
   Round,
 } from '../../entities';
@@ -22,7 +23,7 @@ import { QuizGateway } from '../../gateway/quiz.gateway';
 
 @Module({
   imports: [
-    TypeOrmModule.forFeature([Admin, QuizSession, Player, Question, Answer, Round]),
+    TypeOrmModule.forFeature([Admin, QuizSession, Player, Question, QuestionOption, Answer, Round]),
     AdminModule,
   ],
   controllers: [SessionsController, QuestionsController, RoundsController],

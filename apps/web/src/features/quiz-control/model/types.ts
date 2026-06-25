@@ -26,7 +26,11 @@ export type RuntimeActions = {
   playerJoined: (player: Player) => void;
   playerLeft: (playerId: string) => void;
   roundStarted: (round: Round) => void;
-  roundEnded: (payload?: { activeRound?: Round | null; activeQuestion?: Question | null }) => void;
+  roundEnded: (payload?: {
+    roundId?: string;
+    activeRound?: Round | null;
+    activeQuestion?: Question | null;
+  }) => void;
   questionStarted: (question: Question) => void;
   questionEnded: (payload?: { activeQuestion?: Question | null }) => void;
   timerSync: (remainingSeconds: number) => void;

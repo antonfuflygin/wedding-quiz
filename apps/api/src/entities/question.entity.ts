@@ -9,6 +9,8 @@ import {
 } from 'typeorm';
 import { Answer } from './answer.entity';
 import { Round } from './round.entity';
+import { EntityQuestionType } from './question-type.enum';
+import { QuestionOption } from './question-option.entity';
 
 @Entity('questions')
 export class Question {
@@ -25,6 +27,19 @@ export class Question {
   @Column({ type: 'text' })
   text!: string;
 
+  @Column({ name: 'image_url', type: 'text', nullable: true })
+  imageUrl!: string | null;
+
+  @Column({ name: 'hide_text_from_players', type: 'boolean', default: false })
+  hideTextFromPlayers!: boolean;
+
+  @Column({
+    type: 'enum',
+    enum: EntityQuestionType,
+    default: EntityQuestionType.TEXT,
+  })
+  type!: EntityQuestionType;
+
   @Column({ type: 'int' })
   order!: number;
 
@@ -36,4 +51,7 @@ export class Question {
 
   @OneToMany(() => Answer, (answer) => answer.question)
   answers!: Answer[];
+
+  @OneToMany(() => QuestionOption, (option) => option.question, { cascade: true })
+  options!: QuestionOption[];
 }

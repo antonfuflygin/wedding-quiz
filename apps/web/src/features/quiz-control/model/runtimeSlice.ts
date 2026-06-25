@@ -2,12 +2,19 @@ import type { StateCreator } from 'zustand';
 import type { Question, Round } from '@wedding-quiz/shared';
 import type { AnswersActions } from '@/features/live-answers/model/types';
 import type { RoundsState } from '@/features/manage-rounds/model/editorTypes';
+import type { RoundSummaryActions } from '@/features/round-summary';
 import { normalizeSessionStatus } from '@/entities/session';
 import { api } from '@/shared/api';
 import { getErrorMessage } from '@/shared/lib/error';
 import type { QuizSummary, RuntimeSlice } from './types';
 
-type RuntimeStore = RuntimeSlice & AnswersActions & Pick<RoundsState, 'rounds'>;
+type RuntimeStore = RuntimeSlice &
+  AnswersActions &
+  Pick<RoundsState, 'rounds'> &
+  Pick<
+    RoundSummaryActions,
+    'clearRoundSummaries' | 'loadRoundSummary' | 'loadAllRoundSummaries'
+  >;
 
 export const createRuntimeSlice =
   (slug: string): StateCreator<RuntimeStore, [], [], RuntimeSlice> =>
@@ -62,6 +69,12 @@ export const createRuntimeSlice =
         remainingSeconds,
         summary,
       });
+
+      if (status === 'ACTIVE' || summary) {
+        await get().loadAllRoundSummaries();
+      } else {
+        get().clearRoundSummaries();
+      }
     },
 
     setPlayerList: (players) => set({ players }),
@@ -90,6 +103,9 @@ export const createRuntimeSlice =
         activeRound: payload?.activeRound ?? get().activeRound,
         activeQuestion: payload?.activeQuestion ?? get().activeQuestion,
       });
+      if (payload?.roundId) {
+        void get().loadRoundSummary(payload.roundId);
+      }
     },
 
     questionStarted: (question) => {
@@ -98,17 +114,23 @@ export const createRuntimeSlice =
     },
 
     questionEnded: (payload) => {
+      const roundId = get().currentQuestion?.roundId;
       set({
         currentQuestion: null,
         remainingSeconds: 0,
         activeQuestion: payload?.activeQuestion ?? get().activeQuestion,
       });
+      if (roundId) {
+        void get().loadRoundSummary(roundId);
+      }
     },
 
     timerSync: (remainingSeconds) => set({ remainingSeconds }),
 
     quizStarted: () => {
+      get().clearRoundSummaries();
       set({ sessionStatus: 'ACTIVE', summary: null });
+      void get().loadAllRoundSummaries();
     },
 
     quizEnded: (summary: QuizSummary) => {
@@ -121,12 +143,14 @@ export const createRuntimeSlice =
         remainingSeconds: 0,
         roundAutoPlay: false,
       });
+      void get().loadAllRoundSummaries();
     },
 
     handleStartQuiz: async () => {
       try {
         const result = await api.startQuiz(slug);
         get().clearAnswers();
+        get().clearRoundSummaries();
         set({
           sessionStatus: 'ACTIVE',
           summary: null,
@@ -137,6 +161,7 @@ export const createRuntimeSlice =
           remainingSeconds: result.durationSeconds ?? 0,
           roundAutoPlay: result.autoAdvance,
         });
+        await get().loadAllRoundSummaries();
       } catch (err) {
         alert(getErrorMessage(err));
       }
@@ -160,6 +185,7 @@ export const createRuntimeSlice =
           activeRound: session.activeRound,
           activeQuestion: session.activeQuestion,
         });
+        await get().loadAllRoundSummaries();
       } catch (err) {
         alert(getErrorMessage(err));
       }
@@ -194,6 +220,7 @@ export const createRuntimeSlice =
           activeRound: result.activeRound ?? null,
           activeQuestion: result.activeQuestion ?? null,
         });
+        await get().loadRoundSummary(result.roundId);
       } catch (err) {
         alert(getErrorMessage(err));
       }
@@ -218,6 +245,7 @@ export const createRuntimeSlice =
 
     handleEndQuestion: async () => {
       try {
+        const roundId = get().currentQuestion?.roundId;
         const result = await api.endQuestion(slug);
         if (result.nextQuestionStart) {
           get().clearAnswers();
@@ -226,6 +254,7 @@ export const createRuntimeSlice =
             activeQuestion: result.nextQuestionStart.question,
             remainingSeconds: result.nextQuestionStart.durationSeconds,
           });
+          if (roundId) await get().loadRoundSummary(roundId);
           return;
         }
         if (result.roundEnded) {
@@ -238,6 +267,7 @@ export const createRuntimeSlice =
             activeRound: result.roundEnded.activeRound ?? null,
             activeQuestion: result.roundEnded.activeQuestion ?? null,
           });
+          await get().loadRoundSummary(result.roundEnded.roundId);
           return;
         }
         set({
@@ -245,6 +275,7 @@ export const createRuntimeSlice =
           remainingSeconds: 0,
           activeQuestion: result.activeQuestion ?? null,
         });
+        if (roundId) await get().loadRoundSummary(roundId);
       } catch (err) {
         alert(getErrorMessage(err));
       }
