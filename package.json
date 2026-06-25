@@ -13,7 +13,9 @@
     "build": "npm run build -w @wedding-quiz/shared && npm run build -w @wedding-quiz/api && npm run build -w @wedding-quiz/web",
     "migration:run": "dotenv -e .env -- npm run migration:run -w @wedding-quiz/api",
     "migration:revert": "dotenv -e .env -- npm run migration:revert -w @wedding-quiz/api",
-    "seed": "dotenv -e .env -- npm run seed -w @wedding-quiz/api"
+    "seed": "dotenv -e .env -- npm run seed -w @wedding-quiz/api",
+    "docker:prod": "docker-compose --env-file .env.prod --profile prod up -d --build",
+    "docker:prod:down": "docker-compose --env-file .env.prod --profile prod down"
   },
   "devDependencies": {
     "concurrently": "^9.1.2",
