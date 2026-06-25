@@ -5,4 +5,5 @@ dist/
 .env.prod
 *.log
 .DS_Store
-uploads/
+/uploads/
+apps/api/uploads/
